@@ -1,0 +1,381 @@
+# DATASET REFERENCE REPORT
+## AI-Powered Recruitment Intelligence & Candidate Matching System
+
+**Project:** Envision Datathon 2026  
+**Dataset:** Amazon Jobs Dataset  
+**Primary File:** amazon_jobs_dataset.csv  
+**Source:** https://github.com/atahmasb/Amazon_jobs/blob/master/amazon_jobs_dataset.csv
+
+---
+
+# 1. Dataset Overview
+
+The Amazon Jobs Dataset contains historical job postings from Amazon. It includes job titles, locations, posting dates, job descriptions, basic qualifications and preferred qualifications.
+
+This dataset will serve as the primary source for developing the Job Requirement Intelligence component and the foundation for the remaining recruitment intelligence components.
+
+### Dataset Specifications
+
+| Parameter | Details |
+|---|---|
+| Dataset Name | Amazon Jobs Dataset |
+| File Name | amazon_jobs_dataset.csv |
+| File Format | CSV |
+| Total Records | 3,493 |
+| Total Columns | 7 |
+| File Size | 10.49 MB |
+| Unique Job Titles | 1,558 |
+| Unique Locations | 90 |
+| Unique Posting Dates | 452 |
+| Date Range | 07 July 2011 – 01 March 2018 |
+| Source Platform | GitHub |
+| Data Type | Structured and Unstructured Text |
+
+### Dataset Source Links
+
+**GitHub Repository:**
+
+https://github.com/atahmasb/Amazon_jobs/blob/master/amazon_jobs_dataset.csv
+
+**Direct Download:**
+
+https://raw.githubusercontent.com/atahmasb/Amazon_jobs/master/amazon_jobs_dataset.csv
+
+---
+
+# 2. Dataset Column Description
+
+The dataset contains the following seven columns:
+
+| Column Name | Description | Usage |
+|---|---|---|
+| Unnamed: 0 | Original dataset index | Identification |
+| Title | Job designation | Job role extraction |
+| location | Job location | Location analysis |
+| Posting_date | Date of job posting | Date analysis |
+| DESCRIPTION | Job responsibilities and details | Requirement extraction |
+| BASIC QUALIFICATIONS | Mandatory qualifications | Must-have skills |
+| PREFERRED QUALIFICATIONS | Additional qualifications | Preferred skills |
+
+### Data Quality
+
+- Total records: 3,493.
+- Missing values in DESCRIPTION: 9.
+- Missing values in BASIC QUALIFICATIONS: 9.
+- Missing values in PREFERRED QUALIFICATIONS: 9.
+- No missing values in the other four columns.
+
+The unnecessary index column can be removed during data cleaning.
+
+---
+
+# 3. Relevance to the Five Solution Components
+
+## COMPONENT 1: JOB REQUIREMENT INTELLIGENCE
+
+**Objective:** Extract structured job requirements from job descriptions.
+
+### Required Information and Dataset Mapping
+
+| Required Information | Dataset Column | Relevance |
+|---|---|---|
+| Job Role | Title | Direct |
+| Responsibilities | DESCRIPTION | Direct |
+| Must-have Skills | BASIC QUALIFICATIONS | Direct |
+| Preferred Skills | PREFERRED QUALIFICATIONS | Direct |
+| Tools and Technologies | Description and qualifications | Extractable |
+| Stipend/Salary Range | Not available | Additional data needed |
+| Job Duration | Not available | Additional data needed |
+| Number of Openings | Not available | Additional data needed |
+| Work Mode | Not directly available | Additional data needed |
+| Location | location | Direct |
+
+### Implementation
+
+1. Load the dataset using Python Pandas.
+2. Clean job descriptions and qualifications.
+3. Extract job roles and responsibilities.
+4. Identify mandatory and preferred skills.
+5. Extract programming languages, tools and technologies.
+6. Standardise equivalent skill names.
+7. Generate structured job requirement records.
+
+**Relevance:** HIGH
+
+---
+
+## COMPONENT 2: CANDIDATE PROFILE INTELLIGENCE
+
+**Objective:** Structure candidate information from resumes, projects, internships, assessment evidence and declared availability.
+
+### Required Information and Data Sources
+
+| Required Information | Amazon Dataset | Additional Data Required |
+|---|---|---|
+| Candidate ID | Not available | Candidate dataset |
+| Education | Not available | Resume dataset |
+| Technical Skills | Job requirements only | Candidate resumes |
+| Projects | Not available | Project records |
+| Internships | Not available | Resume dataset |
+| Assessment Evidence | Not available | Assessment records |
+| Availability | Not available | Candidate declarations |
+| Experience | Not available | Candidate resumes |
+
+### Implementation
+
+1. Collect candidate resumes in PDF format.
+2. Extract education details.
+3. Identify technical and professional skills.
+4. Extract projects and internship information.
+5. Standardise equivalent skill names.
+6. Structure candidate information in tabular format.
+7. Store candidate profiles in a CSV database.
+
+**Relevance:** PARTIAL – Additional candidate data required.
+
+---
+
+## COMPONENT 3: EXPLAINABLE CANDIDATE MATCHING
+
+**Objective:** Score candidates against job requirements, distinguish must-have and preferred skills, and show evidence behind each match.
+
+### Required Information
+
+| Matching Criteria | Data Source |
+|---|---|
+| Must-have Skills | BASIC QUALIFICATIONS |
+| Preferred Skills | PREFERRED QUALIFICATIONS |
+| Job Responsibilities | DESCRIPTION |
+| Candidate Skills | Candidate Resume Dataset |
+| Project Experience | Candidate Project Records |
+| Relevant Experience | Candidate Profiles |
+| Supporting Evidence | Resumes, Projects and Assessments |
+
+### Proposed Matching Score
+
+| Matching Category | Weight |
+|---|---:|
+| Must-have Skills | 50% |
+| Preferred Skills | 25% |
+| Projects and Practical Evidence | 15% |
+| Relevant Experience | 10% |
+| TOTAL | 100% |
+
+These are proposed project weights and not values provided by the source dataset.
+
+### Implementation
+
+1. Extract required job skills.
+2. Extract candidate skills.
+3. Standardise skill names.
+4. Compare candidate skills with job requirements.
+5. Calculate matching scores.
+6. Identify matched and missing skills.
+7. Display evidence supporting each match.
+8. Generate an explainable candidate matching report.
+
+**Expected Output:**
+
+| Candidate | Must-have Match | Preferred Match | Overall Score |
+|---|---:|---:|---:|
+| Candidate A | 90% | 80% | 88% |
+| Candidate B | 75% | 70% | 73.75% |
+| Candidate C | 60% | 90% | 68.5% |
+
+*Illustrative values only.*
+
+**Relevance:** PARTIAL – Candidate data required.
+
+---
+
+## COMPONENT 4: SHORTLIST & SCREENING SUPPORT
+
+**Objective:** Recommend a shortlist of 3–5 candidates, identify evidence gaps and generate role-specific screening questions or interview scorecards.
+
+### Required Information
+
+| Feature | Required Data |
+|---|---|
+| Candidate Shortlisting | Matching Scores |
+| Skill Gap Detection | Job and Candidate Skills |
+| Evidence Gap Detection | Resume and Assessment Evidence |
+| Screening Questions | Job Description and Skills |
+| Interview Scorecard | Interview Evaluation |
+| Recruiter Feedback | Recruiter Records |
+
+### Implementation
+
+1. Receive candidate matching scores.
+2. Rank candidates based on job requirements.
+3. Select 3–5 suitable candidates.
+4. Identify missing mandatory skills.
+5. Flag unsupported or insufficient evidence.
+6. Generate role-specific screening questions.
+7. Prepare interview scorecards.
+8. Record recruiter feedback.
+
+**Expected Output:**
+
+| Candidate | Match Score | Screening Status |
+|---|---:|---|
+| Candidate A | 88% | Shortlisted |
+| Candidate B | 81% | Shortlisted |
+| Candidate C | 76% | Shortlisted |
+| Candidate D | 68% | Further Screening |
+
+*Illustrative values only.*
+
+**Relevance:** PARTIAL – Candidate profiles and assessment data required.
+
+---
+
+## COMPONENT 5: HIRING DASHBOARD
+
+**Objective:** Display recruitment information, applicant funnel, role-wise skill availability, shortlist composition, screening stages and recruiter feedback.
+
+### Dashboard Requirements
+
+| Dashboard Feature | Required Information |
+|---|---|
+| Total Job Openings | Job Records and Opening Counts |
+| Applicant Funnel | Applicant Records |
+| Role-wise Skill Availability | Job and Candidate Skills |
+| Shortlist Composition | Candidate Matching Results |
+| Screening Stages | Recruitment Status |
+| Recruiter Feedback | Interview Feedback |
+| Job Distribution | Job Titles and Locations |
+
+### Proposed Visualisations
+
+1. Bar Chart – Job openings by role.
+2. Pie Chart – Candidate screening status.
+3. Bar Chart – Skill availability by job role.
+4. Table – Top 3–5 shortlisted candidates.
+5. Funnel Chart – Applicant recruitment stages.
+6. KPI Cards – Total jobs, applicants and shortlisted candidates.
+
+### Suggested Technologies
+
+- Python
+- Pandas
+- NumPy
+- Matplotlib
+- Seaborn
+- Streamlit / Power BI
+
+**Relevance:** PARTIAL – Additional applicant and recruitment records required.
+
+---
+
+# 4. Additional Dataset Requirements
+
+The Amazon Jobs Dataset alone cannot fulfil all five components. The following additional datasets will be useful.
+
+| Dataset Name | Information Required | Priority |
+|---|---|---|
+| Candidate Resume Dataset | Education, skills and experience | High |
+| Candidate Project Dataset | Projects and practical skills | High |
+| Internship Dataset | Internship and work experience | High |
+| Assessment Dataset | Technical assessment results | Medium |
+| Applicant Tracking Dataset | Application and screening status | High |
+| Recruiter Feedback Dataset | Interview feedback and evaluation | Medium |
+
+Additional datasets should be sourced from legitimate public repositories or created as clearly labelled synthetic demonstration data.
+
+---
+
+# 5. Overall Dataset Relevance Summary
+
+| Component | Relevance | Additional Data |
+|---|---|---|
+| Job Requirement Intelligence | High | Not essential for initial prototype |
+| Candidate Profile Intelligence | Partial | Resume and candidate records |
+| Explainable Candidate Matching | Partial | Candidate profiles |
+| Shortlist & Screening Support | Partial | Candidate and assessment records |
+| Hiring Dashboard | Partial | Applicant and recruitment records |
+
+---
+
+# 6. Proposed Project Workflow
+
+### Step 1: Data Collection
+- Collect Amazon job listing data.
+- Collect candidate resume data.
+- Collect project and internship information.
+- Collect assessment and applicant records.
+
+### Step 2: Data Cleaning
+- Remove duplicate records.
+- Handle missing values.
+- Remove unnecessary columns.
+- Standardise text formats.
+- Clean job descriptions and candidate information.
+
+### Step 3: Exploratory Data Analysis (EDA)
+- Analyse job titles.
+- Analyse job locations.
+- Identify frequently required skills.
+- Analyse basic and preferred qualifications.
+- Visualise job distribution.
+
+### Step 4: Job Requirement Extraction
+- Extract job roles.
+- Extract responsibilities.
+- Identify must-have skills.
+- Identify preferred skills.
+- Identify technical tools and technologies.
+
+### Step 5: Candidate Profile Creation
+- Extract candidate information.
+- Standardise candidate skills.
+- Organise education and experience.
+- Structure projects and internships.
+
+### Step 6: Candidate Matching
+- Compare candidate skills with job requirements.
+- Calculate matching scores.
+- Identify skill gaps.
+- Provide supporting evidence.
+
+### Step 7: Shortlisting and Screening
+- Rank candidates.
+- Recommend 3–5 candidates.
+- Generate screening questions.
+- Prepare interview scorecards.
+
+### Step 8: Dashboard Development
+- Display job information.
+- Display candidate matching results.
+- Show shortlist information.
+- Display screening stages and recruiter feedback.
+
+---
+
+# 7. Limitations of the Primary Dataset
+
+1. The dataset contains historical job listings from 2011–2018.
+2. It does not contain candidate resumes.
+3. It does not contain candidate assessment results.
+4. Salary or stipend information is not available as a dedicated field.
+5. Job duration is not available as a dedicated field.
+6. Number of openings is not available as a dedicated field.
+7. Work mode is not available as a dedicated field.
+8. Applicant funnel and recruiter feedback data are not available.
+
+Missing information should be marked as "Not Specified" rather than assumed or fabricated.
+
+---
+
+# 8. Final Conclusion
+
+The Amazon Jobs Dataset is a useful primary dataset for developing an AI-powered Recruitment Intelligence and Candidate Matching System.
+
+With 3,493 job listings, 1,558 unique job titles and 90 unique locations, it provides a foundation for extracting job roles, responsibilities, mandatory qualifications, preferred qualifications and technical requirements.
+
+By integrating additional candidate resumes, project records, internship information and assessment evidence, the project can extend into explainable candidate matching, automated shortlisting, screening support and hiring dashboard development.
+
+**Overall Assessment:** The dataset is highly relevant as a starting point, but additional candidate and recruitment datasets are necessary to implement the complete five-component solution.
+
+---
+
+**END OF DATASET REFERENCE REPORT**
