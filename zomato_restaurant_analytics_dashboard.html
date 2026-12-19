@@ -1,0 +1,1943 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zomato Analytics — Restaurant Intelligence Dashboard</title>
+
+  <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            zomato: {
+              50: '#FEF2F2',
+              100: '#FEE2E2',
+              500: '#E23744',
+              600: '#CB202D',
+              700: '#A81823',
+            },
+            surface: {
+              950: '#0B0D11',
+              900: '#0F1115',
+              800: '#181B22',
+              700: '#222631',
+              600: '#2E3442',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- PapaParse CDN for live CSV parsing -->
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    /* Custom scrollbar for sleek dark/light feel */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.25);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(226, 55, 68, 0.6);
+    }
+
+    /* Smooth view transitions */
+    .view-section {
+      animation: fadeIn 0.25s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Print styling for Reference Sheet export */
+    @media print {
+      aside, header, #filter-bar, .no-print {
+        display: none !important;
+      }
+      body, main {
+        background: #ffffff !important;
+        color: #111827 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      .print-card {
+        border: 1px solid #e5e7eb !important;
+        box-shadow: none !important;
+        break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-surface-900 dark:text-slate-100 font-sans antialiased selection:bg-zomato-500 selection:text-white transition-colors duration-200">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="sidebar-backdrop" onclick="toggleSidebar(false)" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 hidden lg:hidden"></div>
+
+  <div class="flex min-h-screen">
+    <!-- ==================== SIDEBAR ==================== -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-64 bg-white dark:bg-surface-950 border-r border-slate-200 dark:border-surface-700/70 flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-in-out shrink-0">
+      <div>
+        <!-- Brand Header -->
+        <div class="h-16 px-5 flex items-center justify-between border-b border-slate-200 dark:border-surface-700/70">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-zomato-500 to-rose-600 flex items-center justify-center shadow-lg shadow-zomato-500/25">
+              <i data-lucide="utensils" class="w-5 h-5 text-white"></i>
+            </div>
+            <div>
+              <h1 class="font-extrabold text-base tracking-tight leading-none">Zomato<span class="text-zomato-500">IQ</span></h1>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-0.5">Restaurant Analytics</p>
+            </div>
+          </div>
+          <button onclick="toggleSidebar(false)" class="lg:hidden p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-surface-800 text-slate-500">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <!-- Navigation Menu -->
+        <nav class="p-3 space-y-1.5 mt-2">
+          <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2">Workspace</p>
+
+          <button onclick="switchView('dashboard')" id="nav-dashboard" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all bg-zomato-500/10 text-zomato-600 dark:text-zomato-500 border border-zomato-500/20">
+            <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+            <span>Analytics Dashboard</span>
+          </button>
+
+          <button onclick="switchView('pipeline')" id="nav-pipeline" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-surface-800 hover:text-slate-900 dark:hover:text-white transition-all border border-transparent">
+            <i data-lucide="terminal" class="w-4 h-4"></i>
+            <span>EDA & Python Pipeline</span>
+          </button>
+
+          <button onclick="switchView('reference')" id="nav-reference" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-surface-800 hover:text-slate-900 dark:hover:text-white transition-all border border-transparent">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+            <span>Dataset Reference Sheet</span>
+          </button>
+        </nav>
+
+        <!-- Quick Dataset Summary Card in Sidebar -->
+        <div class="mx-3 mt-6 p-4 rounded-2xl bg-slate-100/80 dark:bg-surface-800/80 border border-slate-200 dark:border-surface-700/70">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-slate-700 dark:text-slate-200">Dataset Snapshot</span>
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          </div>
+          <div class="space-y-1.5 text-xs">
+            <div class="flex justify-between">
+              <span class="text-slate-500 dark:text-slate-400">Source File</span>
+              <span id="sidebar-filename" class="font-mono font-semibold text-slate-800 dark:text-slate-200">zomato.csv</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-500 dark:text-slate-400">Total Rows</span>
+              <span id="sidebar-rows" class="font-mono font-semibold text-slate-800 dark:text-slate-200">9,551</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-500 dark:text-slate-400">Columns</span>
+              <span id="sidebar-cols" class="font-mono font-semibold text-slate-800 dark:text-slate-200">21</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-500 dark:text-slate-400">Missing Cuisines</span>
+              <span id="sidebar-missing" class="font-mono font-semibold text-amber-500">9</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sidebar Footer -->
+      <div class="p-4 border-t border-slate-200 dark:border-surface-700/70">
+        <div class="flex items-center gap-2.5 text-xs text-slate-500 dark:text-slate-400">
+          <i data-lucide="sparkles" class="w-4 h-4 text-zomato-500 shrink-0"></i>
+          <span>Hackathon & Educational EDA Suite</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ==================== MAIN CONTENT WRAPPER ==================== -->
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <!-- STICKY TOP HEADER -->
+      <header class="sticky top-0 z-30 h-16 bg-white/85 dark:bg-surface-900/85 backdrop-blur-md border-b border-slate-200 dark:border-surface-700/70 px-4 sm:px-6 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <button onclick="toggleSidebar(true)" class="lg:hidden p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-surface-800 text-slate-600 dark:text-slate-300">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+
+          <!-- Dataset Status Pill -->
+          <div id="dataset-status-pill" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25 truncate">
+            <span id="status-dot" class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
+            <span id="status-text" class="truncate">Simulated 9,551-Row Zomato Dataset (Calibrated)</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2.5 shrink-0">
+          <!-- Upload CSV Button -->
+          <input type="file" id="csv-file-input" accept=".csv" class="hidden" onchange="handleCSVUpload(event)" />
+          <button onclick="document.getElementById('csv-file-input').click()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-zomato-500 hover:bg-zomato-600 text-white shadow-md shadow-zomato-500/20 transition-all active:scale-95">
+            <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">Upload zomato.csv</span>
+            <span class="sm:hidden">Upload CSV</span>
+          </button>
+
+          <!-- Theme Toggle -->
+          <button onclick="toggleTheme()" id="theme-toggle-btn" title="Toggle Dark/Light Mode" class="p-2 rounded-xl bg-slate-100 dark:bg-surface-800 hover:bg-slate-200 dark:hover:bg-surface-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-surface-700 transition-colors">
+            <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+            <i data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- MAIN VIEWPORT -->
+      <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1600px] w-full mx-auto">
+
+        <!-- =====================================================================
+             VIEW 1: ANALYTICS DASHBOARD
+        ===================================================================== -->
+        <section id="view-dashboard" class="view-section space-y-6">
+          <!-- Page Title & Drag-and-Drop Hint -->
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+              <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Restaurant Intelligence Dashboard</h2>
+              <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Explore pricing patterns, top cuisines, city density, delivery adoption, and customer sentiment across <span id="hero-count" class="font-mono font-semibold text-slate-800 dark:text-slate-200">9,551</span> restaurants.</p>
+            </div>
+            <div id="drop-zone-mini" class="hidden md:flex items-center gap-2 px-3.5 py-2 rounded-xl border border-dashed border-slate-300 dark:border-surface-600 text-xs text-slate-500 dark:text-slate-400 hover:border-zomato-500 transition-colors cursor-pointer" onclick="document.getElementById('csv-file-input').click()">
+              <i data-lucide="file-up" class="w-4 h-4 text-zomato-500"></i>
+              <span>Drag & drop <code class="font-mono text-slate-700 dark:text-slate-300">zomato.csv</code> anywhere to analyze live</span>
+            </div>
+          </div>
+
+          <!-- INTERACTIVE FILTER BAR -->
+          <div id="filter-bar" class="p-4 rounded-2xl bg-white dark:bg-surface-800 border border-slate-200 dark:border-surface-700/80 shadow-sm space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6 gap-3">
+              <!-- Country Filter -->
+              <div>
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Country</label>
+                <select id="filter-country" onchange="applyFilters()" class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-surface-900 border border-slate-200 dark:border-surface-700 focus:outline-none focus:ring-2 focus:ring-zomato-500/50">
+                  <option value="ALL">All Countries</option>
+                </select>
+              </div>
+
+              <!-- City Filter -->
+              <div>
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">City</label>
+                <select id="filter-city" onchange="applyFilters()" class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-surface-900 border border-slate-200 dark:border-surface-700 focus:outline-none focus:ring-2 focus:ring-zomato-500/50">
+                  <option value="ALL">All Cities</option>
+                </select>
+              </div>
+
+              <!-- Rating Text Filter -->
+              <div>
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Rating Tier</label>
+                <select id="filter-rating" onchange="applyFilters()" class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-surface-900 border border-slate-200 dark:border-surface-700 focus:outline-none focus:ring-2 focus:ring-zomato-500/50">
+                  <option value="ALL">All Ratings</option>
+                  <option value="Excellent">Excellent (4.5+)</option>
+                  <option value="Very Good">Very Good (4.0–4.4)</option>
+                  <option value="Good">Good (3.5–3.9)</option>
+                  <option value="Average">Average (2.5–3.4)</option>
+                  <option value="Poor">Poor (&lt;2.5)</option>
+                  <option value="Not rated">Not Rated (0.0)</option>
+                </select>
+              </div>
+
+              <!-- Online Delivery Toggle -->
+              <div>
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Online Delivery</label>
+                <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-surface-900 border border-slate-200 dark:border-surface-700">
+                  <button onclick="setToggleFilter('delivery', 'ALL')" data-filter-delivery="ALL" class="toggle-btn py-1 rounded-lg text-xs font-semibold bg-white dark:bg-surface-700 text-slate-900 dark:text-white shadow-sm">All</button>
+                  <button onclick="setToggleFilter('delivery', 'Yes')" data-filter-delivery="Yes" class="toggle-btn py-1 rounded-lg text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">Yes</button>
+                  <button onclick="setToggleFilter('delivery', 'No')" data-filter-delivery="No" class="toggle-btn py-1 rounded-lg text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">No</button>
+                </div>
+              </div>
+
+              <!-- Table Booking Toggle -->
+              <div>
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Table Booking</label>
+                <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-surface-900 border border-slate-200 dark:border-surface-700">
+                  <button onclick="setToggleFilter('booking', 'ALL')" data-filter-booking="ALL" class="toggle-btn py-1 rounded-lg text-xs font-semibold bg-white dark:bg-surface-700 text-slate-900 dark:text-white shadow-sm">All</button>
+                  <button onclick="setToggleFilter('booking', 'Yes')" data-filter-booking="Yes" class="toggle-btn py-1 rounded-lg text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">Yes</button>
+                  <button onclick="setToggleFilter('booking', 'No')" data-filter-booking="No" class="toggle-btn py-1 rounded-lg text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">No</button>
+                </div>
+              </div>
+
+              <!-- Price Range Pills -->
+              <div>
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Price Range</label>
+                <div class="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-surface-900 border border-slate-200 dark:border-surface-700">
+                  <button onclick="setPriceFilter('ALL')" data-filter-price="ALL" class="price-btn flex-1 py-1 rounded-lg text-xs font-semibold bg-zomato-500 text-white shadow-sm">All</button>
+                  <button onclick="setPriceFilter(1)" data-filter-price="1" class="price-btn flex-1 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400">₹</button>
+                  <button onclick="setPriceFilter(2)" data-filter-price="2" class="price-btn flex-1 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400">₹₹</button>
+                  <button onclick="setPriceFilter(3)" data-filter-price="3" class="price-btn flex-1 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400">₹₹₹</button>
+                  <button onclick="setPriceFilter(4)" data-filter-price="4" class="price-btn flex-1 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400">₹₹₹₹</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Active Filter Footer -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-surface-700/60">
+              <div class="text-xs text-slate-500 dark:text-slate-400">
+                Showing <span id="filtered-count-label" class="font-mono font-bold text-slate-900 dark:text-white">9,551</span> matching restaurants
+              </div>
+              <button onclick="resetFilters()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-surface-700 transition-colors">
+                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                <span>Reset Filters</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 5 KPI CARDS -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <!-- KPI 1: Total Restaurants -->
+            <div class="p-5 rounded-2xl bg-white dark:bg-surface-800 border border-slate-200 dark:border-surface-700/80 shadow-sm hover:border-zomato-500/40 transition-colors">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Total Restaurants</span>
+                <div class="w-8 h-8 rounded-lg bg-zomato-500/10 text-zomato-500 flex items-center justify-center">
+                  <i data-lucide="store" class="w-4 h-4"></i>
+                </div>
+              </div>
+              <div id="kpi-total" class="text-2xl font-extrabold font-mono tracking-tight">9,551</div>
+              <p id="kpi-cities-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-1">Across 141 cities</p>
+            </div>
+
+            <!-- KPI 2: Rated Avg Score -->
+            <div class="p-5 rounded-2xl bg-white dark:bg-surface-800 border border-slate-200 dark:border-surface-700/80 shadow-sm hover:border-amber-500/40 transition-colors">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Rated Avg Score</span>
+                <div class="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center">
+                  <i data-lucide="star" class="w-4 h-4"></i>
+                </div>
+              </div>
+              <div class="flex items-baseline gap-1.5">
+                <span id="kpi-rating" class="text-2xl font-extrabold font-mono tracking-tight">3.44</span>
+                <span class="text-xs font-mono text-slate-400">/ 5.0</span>
+              </div>
+              <p id="kpi-rated-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-1">Excludes unrated (0.0)</p>
+            </div>
+
+            <!-- KPI 3: Online Delivery Share -->
+            <div class="p-5 rounded-2xl bg-white dark:bg-surface-800 border border-slate-200 dark:border-surface-700/80 shadow-sm hover:border-emerald-500/40 transition-colors">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Online Delivery</span>
+                <div class="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center">
+                  <i data-lucide="bike" class="w-4 h-4"></i>
+                </div>
+              </div>
+              <div id="kpi-delivery" class="text-2xl font-extrabold font-mono tracking-tight text-emerald-600 dark:text-emerald-400">25.7%</div>
+              <p id="kpi-delivery-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-1">2,451 offer delivery</p>
+            </div>
+
+            <!-- KPI 4: Table Booking Share -->
+            <div class="p-5 rounded-2xl bg-white dark:bg-surface-800 border border-slate-200 dark:border-surface-700/80 shadow-sm hover:border-blue-500/40 transition-colors">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Table Booking</span>
+                <div class="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-500 flex items-center justify-center">
+                  <i data-lucide="calendar-check" class="w-4 h-4"></i>
+                </div>
+              </div>
+              <div id="kpi-booking" class="text-2xl font-extrabold font-mono tracking-tight text-blue-600 dark:text-blue-400">12.1%</div>
+              <p id="kpi-booking-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-1">1,158 accept bookings</p>
+            </div>
+
+            <!-- KPI 5: Data Completeness -->
+            <div class="p-5 rounded-2xl bg-white dark:bg-surface-800 border border-slate-200 dark:border-surface-700/80 shadow-sm hover:border-purple-500/40 transition-colors">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Data Completeness</span>
+                <div class="w-8 h-8 rounded-lg bg-purple-500/10 text-purple-500 flex items-center justify-center">
+                  <i data-lucide="shield-check" class="w-4 h-4"></i>
+                </div>
+              </div>
+              <div id="kpi-completeness" class="text-2xl font-extrabold font-mono tracking-tight">99.91%</div>
+              <p id="kpi-missing-sub" class="text-xs text-amber-600 dark:text-amber-400 font-medium mt-1">9 missing in Cuisines</p>
+            </div>
+          </div>
+
+          <!-- 6 INTERACTIVE CHARTS GRID -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Chart 1: Top Cities Distribution -->
+            <div class="p-5 rounded-2xl bg-white dark:bg-surface-800 border border-slate-200 dark:border-surface-700/80 shadow-sm flex flex-col">
+              <div class="flex items-center justify-between mb-4">
+                <div>
+                  <h3 class="font-bold text-base">Top Cities Distribution</h3>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">Restaurant concentration across leading markets</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-slate-100 dark:bg-surface-700 text-slate-600 dark:text-slate-300">Top 10</span>
+              </div>
+              <div class="relative h-72 w-full">
+                <canvas id="chart-cities"></canvas>
+              </div>
+            </div>
+
+            <!-- Chart 2: Most Popular Cuisines -->
+            <div class="p-5 rounded-2xl bg-white dark:bg-surface-800 border border-slate-200 dark:border-surface-700/80 shadow-sm flex flex-col">
+              <div class="flex items-center justify-between mb-4">
+                <div>
+                  <h3 class="font-bold text-base">Most Popular Cuisines</h3>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">Parsed from comma-separated cuisine tags</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-slate-100 dark:bg-surface-700 text-slate-600 dark:text-slate-300">Top 10</span>
+              </div>
+              <div class="relative h-72 w-full">
+                <canvas id="chart-cuisines"></canvas>
+              </div>
+            </div>
+
+            <!-- Chart 3: Ratings vs. Customer Votes -->
+            <div class="p-5 rounded-2xl bg-white dark:bg-surface-800 border border-slate-200 dark:border-surface-700/80 shadow-sm flex flex-col">
+              <div class="flex items-center justify-between mb-4">
+                <div>
+                  <h3 class="font-bold text-base">Ratings vs. Customer Votes</h3>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">Correlation between engagement &amp; score (sampled for speed)</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-zomato-500/10 text-zomato-500">Scatter</span>
+              </div>
+              <div class="relative h-72 w-full">
+                <canvas id="chart-scatter"></canvas>
+              </div>
+            </div>
+
+            <!-- Chart 4: Pricing Trends (Dual Axis) -->
+            <div class="p-5 rounded-2xl bg-white dark:bg-surface-800 border border-slate-200 dark:border-surface-700/80 shadow-sm flex flex-col">
+              <div class="flex items-center justify-between mb-4">
+                <div>
+                  <h3 class="font-bold text-base">Pricing Trends by Price Tier (1–4)</h3>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">Average Cost for Two (Bar) vs. Avg Rating (Line)</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-amber-500/10 text-amber-500">Dual-Axis</span>
+              </div>
+              <div class="relative h-72 w-full">
+                <canvas id="chart-pricing"></canvas>
+              </div>
+            </div>
+
+            <!-- Chart 5: Rating Sentiment Distribution -->
+            <div class="p-5 rounded-2xl bg-white dark:bg-surface-800 border border-slate-200 dark:border-surface-700/80 shadow-sm flex flex-col">
+              <div class="flex items-center justify-between mb-4">
+                <div>
+                  <h3 class="font-bold text-base">Rating Sentiment Distribution</h3>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">Breakdown by Zomato rating text categories</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-emerald-500/10 text-emerald-500">Sentiment</span>
+              </div>
+              <div class="relative h-72 w-full">
+                <canvas id="chart-sentiment"></canvas>
+              </div>
+            </div>
+
+            <!-- Chart 6: Services Impact -->
+            <div class="p-5 rounded-2xl bg-white dark:bg-surface-800 border border-slate-200 dark:border-surface-700/80 shadow-sm flex flex-col">
+              <div class="flex items-center justify-between mb-4">
+                <div>
+                  <h3 class="font-bold text-base">Services Impact on Rating</h3>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">Average rated score: Online Delivery &amp; Table Booking (Yes vs. No)</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-blue-500/10 text-blue-500">Comparison</span>
+              </div>
+              <div class="relative h-72 w-full">
+                <canvas id="chart-services"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- TOP RATED RESTAURANTS EXPLORER TABLE -->
+          <div class="rounded-2xl bg-white dark:bg-surface-800 border border-slate-200 dark:border-surface-700/80 shadow-sm overflow-hidden">
+            <div class="p-5 border-b border-slate-200 dark:border-surface-700/80 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <h3 class="font-bold text-lg">Top Rated Restaurants Explorer</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Search, sort, and inspect individual restaurant records</p>
+              </div>
+              <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                <!-- Search Input -->
+                <div class="relative">
+                  <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                  <input type="text" id="table-search" oninput="onTableSearch()" placeholder="Search name, cuisine, locality..." class="w-full sm:w-64 pl-9 pr-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-surface-900 border border-slate-200 dark:border-surface-700 focus:outline-none focus:ring-2 focus:ring-zomato-500/50" />
+                </div>
+                <!-- Sort Dropdown -->
+                <select id="table-sort" onchange="onTableSort()" class="px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-surface-900 border border-slate-200 dark:border-surface-700 focus:outline-none focus:ring-2 focus:ring-zomato-500/50">
+                  <option value="rating_desc">Sort: Highest Rating</option>
+                  <option value="votes_desc">Sort: Most Votes</option>
+                  <option value="cost_desc">Sort: Highest Cost for Two</option>
+                  <option value="cost_asc">Sort: Lowest Cost for Two</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Responsive Table Container -->
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 dark:bg-surface-900/60 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-surface-700/80">
+                    <th class="py-3.5 px-5">Restaurant &amp; Locality</th>
+                    <th class="py-3.5 px-4">City</th>
+                    <th class="py-3.5 px-4">Cuisines</th>
+                    <th class="py-3.5 px-4 text-right">Cost for 2</th>
+                    <th class="py-3.5 px-4 text-center">Rating</th>
+                    <th class="py-3.5 px-4 text-right">Votes</th>
+                    <th class="py-3.5 px-5 text-center">Services</th>
+                  </tr>
+                </thead>
+                <tbody id="explorer-table-body" class="divide-y divide-slate-100 dark:divide-surface-700/60 text-sm">
+                  <!-- Populated via JS -->
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Pagination Footer -->
+            <div class="px-5 py-3.5 bg-slate-50/70 dark:bg-surface-900/40 border-t border-slate-200 dark:border-surface-700/80 flex flex-col sm:flex-row items-center justify-between gap-3">
+              <div id="pagination-info" class="text-xs text-slate-500 dark:text-slate-400 font-mono">Showing 1–10 of 9,551</div>
+              <div class="flex items-center gap-2">
+                <button onclick="changePage(-1)" id="btn-prev-page" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-surface-800 border border-slate-200 dark:border-surface-700 hover:bg-slate-100 dark:hover:bg-surface-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">Previous</button>
+                <span id="page-indicator" class="text-xs font-mono font-semibold px-2">Page 1</span>
+                <button onclick="changePage(1)" id="btn-next-page" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-surface-800 border border-slate-200 dark:border-surface-700 hover:bg-slate-100 dark:hover:bg-surface-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">Next</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- =====================================================================
+             VIEW 2: EDA & PYTHON PIPELINE
+        ===================================================================== -->
+        <section id="view-pipeline" class="view-section hidden space-y-6">
+          <div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">EDA &amp; Python Data Processing Pipeline</h2>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Interactive 7-step workflow tailored to <code class="font-mono text-zomato-500">zomato.csv</code> using Python, Pandas, NumPy, Matplotlib, Seaborn &amp; Jupyter Notebook.</p>
+          </div>
+
+          <!-- Tools & Tech Pills -->
+          <div class="flex flex-wrap gap-2">
+            <span class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">Python 3.11</span>
+            <span class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">Pandas</span>
+            <span class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/20">NumPy</span>
+            <span class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">Matplotlib</span>
+            <span class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">Seaborn</span>
+            <span class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-500/20">Jupyter Notebook</span>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Left: 7-Step Interactive Stepper -->
+            <div class="lg:col-span-4 space-y-2" id="pipeline-steps-list">
+              <!-- Populated by JS -->
+            </div>
+
+            <!-- Right: Code Viewer + Live Data Health Audit -->
+            <div class="lg:col-span-8 space-y-6">
+              <!-- Code Snippet Card -->
+              <div class="rounded-2xl bg-surface-950 border border-slate-200 dark:border-surface-700 overflow-hidden shadow-lg">
+                <div class="px-5 py-3.5 bg-surface-900 border-b border-surface-700/80 flex items-center justify-between">
+                  <div class="flex items-center gap-2.5">
+                    <div class="flex gap-1.5">
+                      <span class="w-3 h-3 rounded-full bg-rose-500/80"></span>
+                      <span class="w-3 h-3 rounded-full bg-amber-500/80"></span>
+                      <span class="w-3 h-3 rounded-full bg-emerald-500/80"></span>
+                    </div>
+                    <span id="pipeline-code-title" class="text-xs font-mono font-semibold text-slate-300 ml-2">01_data_inspection.py</span>
+                  </div>
+                  <button onclick="copyPipelineCode()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-surface-800 hover:bg-surface-700 text-slate-200 border border-surface-600 transition-colors">
+                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                    <span>Copy Code</span>
+                  </button>
+                </div>
+                <div class="p-5 overflow-x-auto">
+                  <pre id="pipeline-code-block" class="text-xs sm:text-sm font-mono text-emerald-300 leading-relaxed"></pre>
+                </div>
+                <div class="px-5 py-3 bg-surface-900/70 border-t border-surface-800 text-xs text-slate-400" id="pipeline-step-desc">
+                  <!-- Description -->
+                </div>
+              </div>
+
+              <!-- Live Data Health Audit Card -->
+              <div class="p-5 rounded-2xl bg-white dark:bg-surface-800 border border-slate-200 dark:border-surface-700/80 shadow-sm">
+                <div class="flex items-center justify-between mb-4">
+                  <div>
+                    <h3 class="font-bold text-base">Live Data Health Audit</h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Computed in real-time from the currently loaded dataset</p>
+                  </div>
+                  <span id="audit-badge" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">Healthy</span>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+                  <div class="p-3 rounded-xl bg-slate-50 dark:bg-surface-900 border border-slate-200 dark:border-surface-700/70">
+                    <div class="text-[11px] text-slate-500 dark:text-slate-400">Total Records</div>
+                    <div id="audit-rows" class="text-lg font-bold font-mono mt-0.5">9,551</div>
+                  </div>
+                  <div class="p-3 rounded-xl bg-slate-50 dark:bg-surface-900 border border-slate-200 dark:border-surface-700/70">
+                    <div class="text-[11px] text-slate-500 dark:text-slate-400">Total Columns</div>
+                    <div id="audit-cols" class="text-lg font-bold font-mono mt-0.5">21</div>
+                  </div>
+                  <div class="p-3 rounded-xl bg-slate-50 dark:bg-surface-900 border border-slate-200 dark:border-surface-700/70">
+                    <div class="text-[11px] text-slate-500 dark:text-slate-400">Duplicate IDs</div>
+                    <div id="audit-dupes" class="text-lg font-bold font-mono text-emerald-500 mt-0.5">0</div>
+                  </div>
+                  <div class="p-3 rounded-xl bg-slate-50 dark:bg-surface-900 border border-slate-200 dark:border-surface-700/70">
+                    <div class="text-[11px] text-slate-500 dark:text-slate-400">Total Null Cells</div>
+                    <div id="audit-nulls" class="text-lg font-bold font-mono text-amber-500 mt-0.5">9</div>
+                  </div>
+                </div>
+
+                <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2.5">Missing Values by Column</h4>
+                <div id="audit-columns-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-56 overflow-y-auto pr-1">
+                  <!-- Populated by JS -->
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- =====================================================================
+             VIEW 3: DATASET REFERENCE SHEET
+        ===================================================================== -->
+        <section id="view-reference" class="view-section hidden space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-zomato-500/10 text-zomato-500 mb-2">Documentation</span>
+              <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Dataset Reference Sheet — Zomato</h2>
+              <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Structured metadata, schema categories, and project attribution for hackathon &amp; academic reporting.</p>
+            </div>
+            <button onclick="window.print()" class="no-print inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90 transition-opacity shadow-sm self-start sm:self-auto">
+              <i data-lucide="printer" class="w-4 h-4"></i>
+              <span>Print / Export Summary</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Section 1: Data Source -->
+            <div class="print-card lg:col-span-2 p-6 rounded-2xl bg-white dark:bg-surface-800 border border-slate-200 dark:border-surface-700/80 shadow-sm space-y-4">
+              <div class="flex items-center gap-2.5">
+                <span class="w-7 h-7 rounded-lg bg-zomato-500/10 text-zomato-500 font-mono font-bold text-xs flex items-center justify-center">01</span>
+                <h3 class="font-bold text-lg">Data Source</h3>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-surface-900/70 border border-slate-100 dark:border-surface-700/60">
+                  <span class="text-xs text-slate-500 dark:text-slate-400 block">Source Platform</span>
+                  <span class="font-semibold">GitHub (Public Repository)</span>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-surface-900/70 border border-slate-100 dark:border-surface-700/60">
+                  <span class="text-xs text-slate-500 dark:text-slate-400 block">Dataset Name</span>
+                  <span class="font-semibold">Zomato Restaurant Dataset</span>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-surface-900/70 border border-slate-100 dark:border-surface-700/60">
+                  <span class="text-xs text-slate-500 dark:text-slate-400 block">File Name &amp; Format</span>
+                  <span class="font-mono font-semibold text-zomato-500">zomato.csv (CSV)</span>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-surface-900/70 border border-slate-100 dark:border-surface-700/60">
+                  <span class="text-xs text-slate-500 dark:text-slate-400 block">Data Type</span>
+                  <span class="font-semibold">Structured Restaurant Data</span>
+                </div>
+              </div>
+              <!-- Editable GitHub URL Field -->
+              <div class="pt-2">
+                <label for="repo-url-input" class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Original Repository URL (Editable for Screenshots / Demos)</label>
+                <div class="flex gap-2">
+                  <input type="url" id="repo-url-input" value="https://github.com/your-username/zomato-restaurant-dataset" class="flex-1 px-3.5 py-2 rounded-xl text-sm font-mono bg-slate-50 dark:bg-surface-900 border border-slate-200 dark:border-surface-700 focus:outline-none focus:ring-2 focus:ring-zomato-500/50" />
+                  <button onclick="saveRepoUrl()" class="no-print px-4 py-2 rounded-xl text-xs font-semibold bg-zomato-500 hover:bg-zomato-600 text-white transition-colors">Save</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Section 4: Dataset Statistics -->
+            <div class="print-card p-6 rounded-2xl bg-white dark:bg-surface-800 border border-slate-200 dark:border-surface-700/80 shadow-sm space-y-4">
+              <div class="flex items-center gap-2.5">
+                <span class="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-500 font-mono font-bold text-xs flex items-center justify-center">04</span>
+                <h3 class="font-bold text-lg">Dataset Statistics</h3>
+              </div>
+              <div class="space-y-3">
+                <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-surface-900/70">
+                  <span class="text-sm text-slate-500 dark:text-slate-400">Total Records</span>
+                  <span class="font-mono font-extrabold text-lg">9,551</span>
+                </div>
+                <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-surface-900/70">
+                  <span class="text-sm text-slate-500 dark:text-slate-400">Total Columns</span>
+                  <span class="font-mono font-extrabold text-lg">21</span>
+                </div>
+                <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-surface-900/70">
+                  <span class="text-sm text-slate-500 dark:text-slate-400">File Format</span>
+                  <span class="font-mono font-bold text-sm">CSV</span>
+                </div>
+                <div class="flex items-center justify-between p-3 rounded-xl bg-amber-500/10 border border-amber-500/20">
+                  <span class="text-sm text-amber-700 dark:text-amber-300 font-medium">Missing Values</span>
+                  <span class="font-mono font-bold text-sm text-amber-600 dark:text-amber-400">9 (Cuisines)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section 2: What Is This Dataset About? -->
+          <div class="print-card p-6 rounded-2xl bg-white dark:bg-surface-800 border border-slate-200 dark:border-surface-700/80 shadow-sm">
+            <div class="flex items-center gap-2.5 mb-3">
+              <span class="w-7 h-7 rounded-lg bg-blue-500/10 text-blue-500 font-mono font-bold text-xs flex items-center justify-center">02</span>
+              <h3 class="font-bold text-lg">What Is This Dataset About?</h3>
+            </div>
+            <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              The Zomato dataset contains restaurant-related information collected from different cities and countries. It provides details about restaurant names, locations, cuisines, pricing, customer ratings, table bookings, and online delivery availability. It can be used to understand restaurant distribution, customer preferences, pricing patterns, and restaurant performance.
+            </p>
+          </div>
+
+          <!-- Section 3: 9 Information Categories Schema Table -->
+          <div class="print-card rounded-2xl bg-white dark:bg-surface-800 border border-slate-200 dark:border-surface-700/80 shadow-sm overflow-hidden">
+            <div class="p-6 border-b border-slate-200 dark:border-surface-700/80 flex items-center gap-2.5">
+              <span class="w-7 h-7 rounded-lg bg-purple-500/10 text-purple-500 font-mono font-bold text-xs flex items-center justify-center">03</span>
+              <h3 class="font-bold text-lg">What Information Does It Provide? (9 Categories)</h3>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr class="bg-slate-50 dark:bg-surface-900/60 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-surface-700">
+                    <th class="py-3 px-6">Category</th>
+                    <th class="py-3 px-6">Information Provided</th>
+                    <th class="py-3 px-6">CSV Columns</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-surface-700/60">
+                  <tr><td class="py-3 px-6 font-semibold">Restaurant Details</td><td class="py-3 px-6 text-slate-600 dark:text-slate-300">Restaurant ID and restaurant name</td><td class="py-3 px-6 font-mono text-xs text-slate-500">Restaurant ID, Restaurant Name</td></tr>
+                  <tr><td class="py-3 px-6 font-semibold">Location</td><td class="py-3 px-6 text-slate-600 dark:text-slate-300">Country, city, address and locality</td><td class="py-3 px-6 font-mono text-xs text-slate-500">Country Code, City, Address, Locality, Locality Verbose</td></tr>
+                  <tr><td class="py-3 px-6 font-semibold">Geographical Data</td><td class="py-3 px-6 text-slate-600 dark:text-slate-300">Latitude and longitude</td><td class="py-3 px-6 font-mono text-xs text-slate-500">Longitude, Latitude</td></tr>
+                  <tr><td class="py-3 px-6 font-semibold">Food Information</td><td class="py-3 px-6 text-slate-600 dark:text-slate-300">Available cuisines</td><td class="py-3 px-6 font-mono text-xs text-slate-500">Cuisines</td></tr>
+                  <tr><td class="py-3 px-6 font-semibold">Pricing</td><td class="py-3 px-6 text-slate-600 dark:text-slate-300">Average cost for two and price range</td><td class="py-3 px-6 font-mono text-xs text-slate-500">Average Cost for two, Currency, Price range</td></tr>
+                  <tr><td class="py-3 px-6 font-semibold">Customer Ratings</td><td class="py-3 px-6 text-slate-600 dark:text-slate-300">Aggregate rating and rating text</td><td class="py-3 px-6 font-mono text-xs text-slate-500">Aggregate rating, Rating color, Rating text</td></tr>
+                  <tr><td class="py-3 px-6 font-semibold">Customer Feedback</td><td class="py-3 px-6 text-slate-600 dark:text-slate-300">Number of votes</td><td class="py-3 px-6 font-mono text-xs text-slate-500">Votes</td></tr>
+                  <tr><td class="py-3 px-6 font-semibold">Services</td><td class="py-3 px-6 text-slate-600 dark:text-slate-300">Table booking and online delivery</td><td class="py-3 px-6 font-mono text-xs text-slate-500">Has Table booking, Has Online delivery</td></tr>
+                  <tr><td class="py-3 px-6 font-semibold">Delivery Status</td><td class="py-3 px-6 text-slate-600 dark:text-slate-300">Whether delivery is currently available</td><td class="py-3 px-6 font-mono text-xs text-slate-500">Is delivering now, Switch to order menu</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Sections 5, 8, 9 Grid -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <!-- Section 5: 7 Use Cases -->
+            <div class="print-card p-6 rounded-2xl bg-white dark:bg-surface-800 border border-slate-200 dark:border-surface-700/80 shadow-sm">
+              <div class="flex items-center gap-2.5 mb-3">
+                <span class="w-7 h-7 rounded-lg bg-amber-500/10 text-amber-500 font-mono font-bold text-xs flex items-center justify-center">05</span>
+                <h3 class="font-bold text-base">How Can We Use This Data?</h3>
+              </div>
+              <ol class="list-decimal list-inside space-y-1.5 text-sm text-slate-600 dark:text-slate-300">
+                <li>Identify highly rated restaurants.</li>
+                <li>Compare restaurant prices.</li>
+                <li>Analyze popular cuisines.</li>
+                <li>Study restaurant distribution across cities.</li>
+                <li>Analyze online delivery availability.</li>
+                <li>Compare customer ratings and votes.</li>
+                <li>Identify restaurant pricing trends.</li>
+              </ol>
+            </div>
+
+            <!-- Section 8: Project Objective -->
+            <div class="print-card p-6 rounded-2xl bg-white dark:bg-surface-800 border border-slate-200 dark:border-surface-700/80 shadow-sm">
+              <div class="flex items-center gap-2.5 mb-3">
+                <span class="w-7 h-7 rounded-lg bg-zomato-500/10 text-zomato-500 font-mono font-bold text-xs flex items-center justify-center">08</span>
+                <h3 class="font-bold text-base">Project Objective</h3>
+              </div>
+              <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                To collect, clean, and analyze restaurant-related data to extract meaningful insights and identify useful patterns through data analysis and interactive visualization.
+              </p>
+            </div>
+
+            <!-- Section 9: Data Attribution -->
+            <div class="print-card p-6 rounded-2xl bg-white dark:bg-surface-800 border border-slate-200 dark:border-surface-700/80 shadow-sm">
+              <div class="flex items-center gap-2.5 mb-3">
+                <span class="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-500 font-mono font-bold text-xs flex items-center justify-center">09</span>
+                <h3 class="font-bold text-base">Data Attribution</h3>
+              </div>
+              <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                The dataset is sourced from a publicly available GitHub repository. Credit should be given to the original dataset author and repository. The dataset is used for <strong>educational and hackathon purposes</strong>.
+              </p>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       APPLICATION JAVASCRIPT ENGINE
+  ===================================================================== -->
+  <script>
+    // =========================================================================
+    // 1. GLOBAL STATE & COUNTRY CODE MAP
+    // =========================================================================
+    const COUNTRY_MAP = {
+      1: 'India',
+      14: 'Australia',
+      30: 'Brazil',
+      37: 'Canada',
+      94: 'Indonesia',
+      148: 'New Zealand',
+      162: 'Philippines',
+      166: 'Qatar',
+      184: 'Singapore',
+      189: 'South Africa',
+      191: 'Sri Lanka',
+      208: 'Turkey',
+      214: 'UAE',
+      215: 'United Kingdom',
+      216: 'United States',
+    };
+
+    const RATING_COLORS = {
+      'Excellent': '#10B981',  // Dark Green / Emerald
+      'Very Good': '#34D399',  // Green
+      'Good': '#F59E0B',       // Yellow/Amber
+      'Average': '#FB923C',    // Orange
+      'Poor': '#EF4444',       // Red
+      'Not rated': '#64748B',  // Slate/Gray
+    };
+
+    let rawData = [];
+    let filteredData = [];
+    let tableData = [];
+    let currentPage = 1;
+    const ROWS_PER_PAGE = 10;
+
+    // Active filter state
+    const filters = {
+      country: 'ALL',
+      city: 'ALL',
+      rating: 'ALL',
+      delivery: 'ALL',
+      booking: 'ALL',
+      price: 'ALL',
+      search: '',
+      sort: 'rating_desc',
+    };
+
+    // Chart.js instances registry
+    const charts = {};
+
+    // =========================================================================
+    // 2. DETERMINISTIC 9,551-RECORD ZOMATO DATASET ENGINE (<30ms)
+    // =========================================================================
+    function mulberry32(seed) {
+      return function () {
+        let t = (seed += 0x6d2b79f5);
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function generateCalibratedZomatoDataset() {
+      const rand = mulberry32(202609551);
+      const pick = (arr) => arr[Math.floor(rand() * arr.length)];
+
+      // Exact city counts summing to 9,551
+      const citySpecs = [
+        { city: 'New Delhi', cc: 1, curr: 'Indian Rupees(Rs.)', lat: 28.61, lng: 77.21, count: 5473, localities: ['Connaught Place', 'Hauz Khas Village', 'Saket', 'Rajouri Garden', 'Khan Market', 'Greater Kailash', 'Vasant Kunj', 'Karol Bagh', 'Rohini', 'Dwarka'] },
+        { city: 'Gurgaon', cc: 1, curr: 'Indian Rupees(Rs.)', lat: 28.46, lng: 77.03, count: 1118, localities: ['DLF Cyber City', 'Sector 29', 'Galleria Market', 'Sohna Road', 'MG Road', 'Golf Course Road'] },
+        { city: 'Noida', cc: 1, curr: 'Indian Rupees(Rs.)', lat: 28.53, lng: 77.39, count: 1080, localities: ['Sector 18', 'Sector 62', 'DLF Mall of India', 'Sector 104', 'Indirapuram'] },
+        { city: 'Faridabad', cc: 1, curr: 'Indian Rupees(Rs.)', lat: 28.41, lng: 77.31, count: 251, localities: ['NIT', 'Sector 15', 'Crown Interiorz Mall', 'Sector 21'] },
+        { city: 'Ghaziabad', cc: 1, curr: 'Indian Rupees(Rs.)', lat: 28.67, lng: 77.45, count: 25, localities: ['Indirapuram', 'Vaishali', 'Kaushambi', 'Raj Nagar'] },
+        { city: 'Mumbai', cc: 1, curr: 'Indian Rupees(Rs.)', lat: 19.07, lng: 72.88, count: 210, localities: ['Bandra West', 'Lower Parel', 'Colaba', 'Juhu', 'Powai'] },
+        { city: 'Bangalore', cc: 1, curr: 'Indian Rupees(Rs.)', lat: 12.97, lng: 77.59, count: 205, localities: ['Indiranagar', 'Koramangala', 'MG Road', 'Whitefield', 'Jayanagar'] },
+        { city: 'Pune', cc: 1, curr: 'Indian Rupees(Rs.)', lat: 18.52, lng: 73.85, count: 145, localities: ['Koregaon Park', 'Baner', 'Viman Nagar', 'FC Road'] },
+        { city: 'Kolkata', cc: 1, curr: 'Indian Rupees(Rs.)', lat: 22.57, lng: 88.36, count: 140, localities: ['Park Street', 'Salt Lake', 'Ballygunge', 'New Town'] },
+        { city: 'Hyderabad', cc: 1, curr: 'Indian Rupees(Rs.)', lat: 17.38, lng: 78.48, count: 135, localities: ['Jubilee Hills', 'Banjara Hills', 'Gachibowli', 'Madhapur'] },
+        { city: 'Chennai', cc: 1, curr: 'Indian Rupees(Rs.)', lat: 13.08, lng: 80.27, count: 115, localities: ['T. Nagar', 'Anna Nagar', 'Adyar', 'Nungambakkam'] },
+        { city: 'London', cc: 215, curr: 'Pounds(£)', lat: 51.51, lng: -0.13, count: 120, localities: ['Soho', 'Mayfair', 'Shoreditch', 'Covent Garden'] },
+        { city: 'New York', cc: 216, curr: 'Dollar($)', lat: 40.71, lng: -74.01, count: 130, localities: ['Manhattan', 'Brooklyn', 'SoHo', 'East Village'] },
+        { city: 'Dubai', cc: 214, curr: 'Emirati Diram(AED)', lat: 25.20, lng: 55.27, count: 110, localities: ['Downtown Dubai', 'Dubai Marina', 'Jumeirah', 'Deira'] },
+        { city: 'Singapore', cc: 184, curr: 'Dollar($)', lat: 1.35, lng: 103.82, count: 95, localities: ['Orchard', 'Marina Bay', 'Clarke Quay', 'Chinatown'] },
+        { city: 'São Paulo', cc: 30, curr: 'Brazilian Real(R$)', lat: -23.55, lng: -46.63, count: 105, localities: ['Jardins', 'Pinheiros', 'Vila Madalena', 'Itaim Bibi'] },
+        { city: 'Cape Town', cc: 189, curr: 'Rand(R)', lat: -33.92, lng: 18.42, count: 94, localities: ['Sea Point', 'Camps Bay', 'V&A Waterfront', 'Gardens'] },
+      ];
+      // Verify sum: 5473+1118+1080+251+25+210+205+145+140+135+115+120+130+110+95+105+94 = 9,551
+
+      // Exact Rating Text pool summing to 9,551
+      const ratingPool = [];
+      const pushRatings = (text, color, count) => {
+        for (let i = 0; i < count; i++) ratingPool.push({ text, color });
+      };
+      pushRatings('Average', 'Orange', 3737);
+      pushRatings('Not rated', 'White', 2148);
+      pushRatings('Good', 'Yellow', 2100);
+      pushRatings('Very Good', 'Green', 1079);
+      pushRatings('Excellent', 'Dark Green', 301);
+      pushRatings('Poor', 'Red', 186);
+
+      // Deterministic Fisher-Yates shuffle on ratingPool
+      for (let i = ratingPool.length - 1; i > 0; i--) {
+        const j = Math.floor(rand() * (i + 1));
+        [ratingPool[i], ratingPool[j]] = [ratingPool[j], ratingPool[i]];
+      }
+
+      // Weighted popular cuisines
+      const primaryCuisines = [
+        'North Indian', 'North Indian', 'North Indian', 'North Indian',
+        'Chinese', 'Chinese', 'Chinese',
+        'Fast Food', 'Fast Food', 'Fast Food',
+        'Mughlai', 'Mughlai',
+        'Cafe', 'Cafe',
+        'Bakery', 'South Indian', 'Italian', 'Desserts', 'Continental', 'Street Food', 'Mithai', 'Biryani', 'Asian', 'Pizza'
+      ];
+
+      const namePrefixes = ['The', 'Royal', 'Spice', 'Urban', 'Grand', 'Bistro', 'Cafe', 'Desi', 'Tandoor', 'Golden', 'Saffron', 'Masala', 'Nawab', 'Pepper', 'Mint', 'Curry', 'Chai', 'Wok', 'Bawarchi', 'Pind'];
+      const nameSuffixes = ['Kitchen', 'House', 'Express', 'Lounge', 'Grill', 'Darbar', 'Point', 'Hub', 'Junction', 'Corner', 'Bites', 'Tadka', 'Palace', 'Garden', 'Table', 'Factory', 'Bar', 'Diner', 'Delight', 'Club'];
+
+      // Curated iconic top restaurants for leaderboard realism
+      const curatedTop = [
+        { name: 'Indian Accent', city: 'New Delhi', locality: 'Lodhi Road', cuisines: 'Modern Indian, North Indian', cost: 4000, price: 4, rating: 4.9, votes: 4820, delivery: 'No', booking: 'Yes' },
+        { name: 'Bukhara - ITC Maurya', city: 'New Delhi', locality: 'Chanakyapuri', cuisines: 'North Indian, Mughlai', cost: 6500, price: 4, rating: 4.9, votes: 5140, delivery: 'No', booking: 'Yes' },
+        { name: 'Toit Brewpub', city: 'Bangalore', locality: 'Indiranagar', cuisines: 'Italian, American, Pizza', cost: 2000, price: 3, rating: 4.9, votes: 10934, delivery: 'No', booking: 'Yes' },
+        { name: 'Hauz Khas Social', city: 'New Delhi', locality: 'Hauz Khas Village', cuisines: 'Continental, American, Asian, North Indian', cost: 1600, price: 3, rating: 4.8, votes: 7931, delivery: 'Yes', booking: 'Yes' },
+        { name: 'Big Chill Cafe', city: 'New Delhi', locality: 'Khan Market', cuisines: 'Italian, Continental, Desserts', cost: 1500, price: 3, rating: 4.8, votes: 5412, delivery: 'No', booking: 'No' },
+        { name: 'Peter Cat', city: 'Kolkata', locality: 'Park Street', cuisines: 'Continental, North Indian', cost: 1200, price: 3, rating: 4.8, votes: 7574, delivery: 'No', booking: 'No' },
+        { name: 'Barbeque Nation', city: 'Gurgaon', locality: 'Sector 29', cuisines: 'North Indian, Mughlai, Chinese', cost: 1600, price: 3, rating: 4.7, votes: 4120, delivery: 'No', booking: 'Yes' },
+        { name: 'Saravana Bhavan', city: 'New Delhi', locality: 'Connaught Place', cuisines: 'South Indian', cost: 500, price: 2, rating: 4.6, votes: 5172, delivery: 'Yes', booking: 'No' },
+        { name: 'Dishoom', city: 'London', locality: 'Covent Garden', cuisines: 'Indian, Cafe', cost: 55, price: 3, rating: 4.9, votes: 3890, delivery: 'No', booking: 'Yes' },
+        { name: 'Eleven Madison Park', city: 'New York', locality: 'Manhattan', cuisines: 'American, Contemporary', cost: 220, price: 4, rating: 4.9, votes: 2910, delivery: 'No', booking: 'Yes' },
+      ];
+
+      const records = [];
+      let idx = 0;
+
+      for (const spec of citySpecs) {
+        for (let i = 0; i < spec.count; i++) {
+          const rMeta = ratingPool[idx];
+          let aggRating = 0.0;
+          let votes = 0;
+
+          if (rMeta.text === 'Excellent') {
+            aggRating = +(4.5 + rand() * 0.4).toFixed(1);
+            votes = Math.floor(350 + rand() * 3200);
+          } else if (rMeta.text === 'Very Good') {
+            aggRating = +(4.0 + rand() * 0.4).toFixed(1);
+            votes = Math.floor(150 + rand() * 1400);
+          } else if (rMeta.text === 'Good') {
+            aggRating = +(3.5 + rand() * 0.4).toFixed(1);
+            votes = Math.floor(50 + rand() * 520);
+          } else if (rMeta.text === 'Average') {
+            aggRating = +(2.5 + rand() * 0.9).toFixed(1);
+            votes = Math.floor(10 + rand() * 160);
+          } else if (rMeta.text === 'Poor') {
+            aggRating = +(1.8 + rand() * 0.6).toFixed(1);
+            votes = Math.floor(15 + rand() * 180);
+          } else {
+            aggRating = 0.0;
+            votes = Math.floor(rand() * 4);
+          }
+
+          // Price range 1-4 distribution (~46%, 32%, 15%, 7%)
+          const pRoll = rand();
+          const priceRange = pRoll < 0.46 ? 1 : pRoll < 0.78 ? 2 : pRoll < 0.93 ? 3 : 4;
+
+          // Average cost for two scaled by price range & country
+          let cost = 0;
+          if (spec.cc === 1) {
+            const base = priceRange === 1 ? 250 : priceRange === 2 ? 650 : priceRange === 3 ? 1350 : 2800;
+            cost = Math.round((base * (0.75 + rand() * 0.55)) / 50) * 50;
+          } else {
+            const base = priceRange === 1 ? 20 : priceRange === 2 ? 45 : priceRange === 3 ? 85 : 160;
+            cost = Math.round(base * (0.8 + rand() * 0.45));
+          }
+
+          // Online delivery (~25.7% Yes) & Table booking (~12.1% Yes)
+          const deliveryProb = rMeta.text === 'Not rated' ? 0.10 : (priceRange <= 2 ? 0.30 : 0.24);
+          const hasDelivery = rand() < deliveryProb ? 'Yes' : 'No';
+
+          const bookingProb = priceRange >= 3 ? 0.36 : (priceRange === 2 ? 0.11 : 0.02);
+          const hasBooking = rand() < bookingProb ? 'Yes' : 'No';
+
+          // Cuisines (1 to 3 tags)
+          const c1 = pick(primaryCuisines);
+          const c2 = rand() < 0.68 ? pick(primaryCuisines) : null;
+          const c3 = rand() < 0.28 ? pick(primaryCuisines) : null;
+          const cuisineSet = new Set([c1]);
+          if (c2) cuisineSet.add(c2);
+          if (c3) cuisineSet.add(c3);
+          let cuisinesStr = Array.from(cuisineSet).join(', ');
+
+          const locality = pick(spec.localities);
+          const name = `${pick(namePrefixes)} ${pick(nameSuffixes)}`;
+
+          records.push({
+            'Restaurant ID': 18000000 + idx,
+            'Restaurant Name': name,
+            'Country Code': spec.cc,
+            'City': spec.city,
+            'Address': `${Math.floor(10 + rand() * 90)}, ${locality}, ${spec.city}`,
+            'Locality': locality,
+            'Locality Verbose': `${locality}, ${spec.city}`,
+            'Longitude': +(spec.lng + (rand() - 0.5) * 0.12).toFixed(6),
+            'Latitude': +(spec.lat + (rand() - 0.5) * 0.12).toFixed(6),
+            'Cuisines': cuisinesStr,
+            'Average Cost for two': cost,
+            'Currency': spec.curr,
+            'Has Table booking': hasBooking,
+            'Has Online delivery': hasDelivery,
+            'Is delivering now': hasDelivery === 'Yes' && rand() < 0.15 ? 'Yes' : 'No',
+            'Switch to order menu': 'No',
+            'Price range': priceRange,
+            'Aggregate rating': aggRating,
+            'Rating color': rMeta.color,
+            'Rating text': rMeta.text,
+            'Votes': votes,
+          });
+          idx++;
+        }
+      }
+
+      // Inject curated iconic restaurants into matching cities
+      curatedTop.forEach((item, i) => {
+        const target = records.find((r) => r.City === item.city && r['Rating text'] === 'Excellent');
+        if (target) {
+          target['Restaurant Name'] = item.name;
+          target['Locality'] = item.locality;
+          target['Locality Verbose'] = `${item.locality}, ${item.city}`;
+          target['Cuisines'] = item.cuisines;
+          target['Average Cost for two'] = item.cost;
+          target['Price range'] = item.price;
+          target['Aggregate rating'] = item.rating;
+          target['Votes'] = item.votes;
+          target['Has Online delivery'] = item.delivery;
+          target['Has Table booking'] = item.booking;
+        }
+      });
+
+      // Guarantee EXACTLY 9 missing values in the Cuisines column (matching Reference Sheet)
+      const missingIndices = [412, 1185, 2409, 3810, 4922, 6104, 7350, 8411, 9120];
+      missingIndices.forEach((mIdx) => {
+        if (records[mIdx]) records[mIdx]['Cuisines'] = '';
+      });
+
+      return records;
+    }
+
+    // =========================================================================
+    // 3. CSV UPLOAD HANDLER (PAPAPARSE)
+    // =========================================================================
+    function handleCSVUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      parseCSVFile(file);
+    }
+
+    function parseCSVFile(file) {
+      showToast(`Parsing ${file.name}...`, 'info');
+      Papa.parse(file, {
+        header: true,
+        skipEmptyLines: true,
+        dynamicTyping: true,
+        complete: function (results) {
+          if (!results.data || results.data.length === 0) {
+            showToast('CSV appears empty or invalid.', 'error');
+            return;
+          }
+          // Normalize rows to ensure numeric fields are numbers
+          rawData = results.data.map((row, idx) => ({
+            'Restaurant ID': row['Restaurant ID'] ?? idx + 1,
+            'Restaurant Name': String(row['Restaurant Name'] ?? 'Unknown'),
+            'Country Code': Number(row['Country Code']) || 1,
+            'City': String(row['City'] ?? 'Unknown'),
+            'Address': String(row['Address'] ?? ''),
+            'Locality': String(row['Locality'] ?? ''),
+            'Locality Verbose': String(row['Locality Verbose'] ?? ''),
+            'Longitude': Number(row['Longitude']) || 0,
+            'Latitude': Number(row['Latitude']) || 0,
+            'Cuisines': row['Cuisines'] == null ? '' : String(row['Cuisines']).trim(),
+            'Average Cost for two': Number(row['Average Cost for two']) || 0,
+            'Currency': String(row['Currency'] ?? ''),
+            'Has Table booking': String(row['Has Table booking'] ?? 'No'),
+            'Has Online delivery': String(row['Has Online delivery'] ?? 'No'),
+            'Is delivering now': String(row['Is delivering now'] ?? 'No'),
+            'Switch to order menu': String(row['Switch to order menu'] ?? 'No'),
+            'Price range': Number(row['Price range']) || 1,
+            'Aggregate rating': Number(row['Aggregate rating']) || 0,
+            'Rating color': String(row['Rating color'] ?? 'White'),
+            'Rating text': String(row['Rating text'] ?? 'Not rated'),
+            'Votes': Number(row['Votes']) || 0,
+          }));
+
+          // Update status pill to Live CSV
+          const pill = document.getElementById('dataset-status-pill');
+          const dot = document.getElementById('status-dot');
+          const text = document.getElementById('status-text');
+          pill.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 truncate';
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
+          text.textContent = `Live CSV Loaded: ${file.name} (${rawData.length.toLocaleString()} rows)`;
+
+          document.getElementById('sidebar-filename').textContent = file.name;
+          populateDropdowns();
+          resetFilters();
+          updateDataHealthAudit();
+          showToast(`Successfully loaded ${rawData.length.toLocaleString()} records from ${file.name}!`, 'success');
+        },
+        error: function (err) {
+          showToast(`Error parsing CSV: ${err.message}`, 'error');
+        },
+      });
+    }
+
+    // Global Drag & Drop Support
+    window.addEventListener('dragover', (e) => e.preventDefault());
+    window.addEventListener('drop', (e) => {
+      e.preventDefault();
+      if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        const file = e.dataTransfer.files[0];
+        if (file.name.toLowerCase().endsWith('.csv')) {
+          parseCSVFile(file);
+        } else {
+          showToast('Please drop a valid .csv file.', 'error');
+        }
+      }
+    });
+
+    // =========================================================================
+    // 4. FILTERING & KPI COMPUTATION
+    // =========================================================================
+    function populateDropdowns() {
+      const countrySelect = document.getElementById('filter-country');
+      const citySelect = document.getElementById('filter-city');
+
+      const countryCounts = {};
+      const cityCounts = {};
+
+      rawData.forEach((r) => {
+        const cc = r['Country Code'];
+        countryCounts[cc] = (countryCounts[cc] || 0) + 1;
+        cityCounts[r.City] = (cityCounts[r.City] || 0) + 1;
+      });
+
+      const sortedCountries = Object.entries(countryCounts).sort((a, b) => b[1] - a[1]);
+      countrySelect.innerHTML = '<option value="ALL">All Countries</option>' +
+        sortedCountries.map(([cc, cnt]) => `<option value="${cc}">${COUNTRY_MAP[cc] || 'Code ' + cc} (${cnt.toLocaleString()})</option>`).join('');
+
+      const sortedCities = Object.entries(cityCounts).sort((a, b) => b[1] - a[1]);
+      citySelect.innerHTML = '<option value="ALL">All Cities</option>' +
+        sortedCities.map(([city, cnt]) => `<option value="${city}">${city} (${cnt.toLocaleString()})</option>`).join('');
+    }
+
+    function setToggleFilter(type, value) {
+      filters[type] = value;
+      document.querySelectorAll(`[data-filter-${type}]`).forEach((btn) => {
+        const isActive = btn.getAttribute(`data-filter-${type}`) === value;
+        btn.className = isActive
+          ? 'toggle-btn py-1 rounded-lg text-xs font-semibold bg-white dark:bg-surface-700 text-slate-900 dark:text-white shadow-sm'
+          : 'toggle-btn py-1 rounded-lg text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+      });
+      applyFilters();
+    }
+
+    function setPriceFilter(value) {
+      filters.price = value;
+      document.querySelectorAll('[data-filter-price]').forEach((btn) => {
+        const isActive = String(btn.getAttribute('data-filter-price')) === String(value);
+        btn.className = isActive
+          ? 'price-btn flex-1 py-1 rounded-lg text-xs font-semibold bg-zomato-500 text-white shadow-sm'
+          : 'price-btn flex-1 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+      });
+      applyFilters();
+    }
+
+    function resetFilters() {
+      filters.country = 'ALL';
+      filters.city = 'ALL';
+      filters.rating = 'ALL';
+      filters.delivery = 'ALL';
+      filters.booking = 'ALL';
+      filters.price = 'ALL';
+      filters.search = '';
+      filters.sort = 'rating_desc';
+
+      document.getElementById('filter-country').value = 'ALL';
+      document.getElementById('filter-city').value = 'ALL';
+      document.getElementById('filter-rating').value = 'ALL';
+      document.getElementById('table-search').value = '';
+      document.getElementById('table-sort').value = 'rating_desc';
+
+      setToggleFilter('delivery', 'ALL');
+      setToggleFilter('booking', 'ALL');
+      setPriceFilter('ALL');
+    }
+
+    function applyFilters() {
+      filters.country = document.getElementById('filter-country').value;
+      filters.city = document.getElementById('filter-city').value;
+      filters.rating = document.getElementById('filter-rating').value;
+
+      filteredData = rawData.filter((r) => {
+        if (filters.country !== 'ALL' && String(r['Country Code']) !== filters.country) return false;
+        if (filters.city !== 'ALL' && r.City !== filters.city) return false;
+        if (filters.rating !== 'ALL' && r['Rating text'] !== filters.rating) return false;
+        if (filters.delivery !== 'ALL' && r['Has Online delivery'] !== filters.delivery) return false;
+        if (filters.booking !== 'ALL' && r['Has Table booking'] !== filters.booking) return false;
+        if (filters.price !== 'ALL' && Number(r['Price range']) !== Number(filters.price)) return false;
+        return true;
+      });
+
+      document.getElementById('filtered-count-label').textContent = filteredData.length.toLocaleString();
+      document.getElementById('hero-count').textContent = rawData.length.toLocaleString();
+
+      updateKPIs();
+      updateAllCharts();
+      currentPage = 1;
+      updateExplorerTable();
+    }
+
+    function updateKPIs() {
+      const total = filteredData.length;
+      const citiesSet = new Set();
+      let ratedSum = 0;
+      let ratedCount = 0;
+      let deliveryYes = 0;
+      let bookingYes = 0;
+      let missingCuisines = 0;
+
+      for (let i = 0; i < total; i++) {
+        const r = filteredData[i];
+        citiesSet.add(r.City);
+        if (r['Aggregate rating'] > 0) {
+          ratedSum += r['Aggregate rating'];
+          ratedCount++;
+        }
+        if (r['Has Online delivery'] === 'Yes') deliveryYes++;
+        if (r['Has Table booking'] === 'Yes') bookingYes++;
+        if (!r['Cuisines'] || r['Cuisines'].trim() === '') missingCuisines++;
+      }
+
+      const avgRating = ratedCount > 0 ? (ratedSum / ratedCount).toFixed(2) : '0.00';
+      const delPct = total > 0 ? ((deliveryYes / total) * 100).toFixed(1) : '0.0';
+      const bookPct = total > 0 ? ((bookingYes / total) * 100).toFixed(1) : '0.0';
+      const completeness = total > 0 ? (((total - missingCuisines) / total) * 100).toFixed(2) : '100.00';
+
+      document.getElementById('kpi-total').textContent = total.toLocaleString();
+      document.getElementById('kpi-cities-sub').textContent = `Across ${citiesSet.size.toLocaleString()} ${citiesSet.size === 1 ? 'city' : 'cities'}`;
+      document.getElementById('kpi-rating').textContent = avgRating;
+      document.getElementById('kpi-rated-sub').textContent = `${ratedCount.toLocaleString()} rated restaurants`;
+      document.getElementById('kpi-delivery').textContent = `${delPct}%`;
+      document.getElementById('kpi-delivery-sub').textContent = `${deliveryYes.toLocaleString()} offer delivery`;
+      document.getElementById('kpi-booking').textContent = `${bookPct}%`;
+      document.getElementById('kpi-booking-sub').textContent = `${bookingYes.toLocaleString()} accept bookings`;
+      document.getElementById('kpi-completeness').textContent = `${completeness}%`;
+      document.getElementById('kpi-missing-sub').textContent = `${missingCuisines} missing in Cuisines`;
+    }
+
+    // =========================================================================
+    // 5. CHART.JS ENGINE (6 INTERACTIVE CHARTS)
+    // =========================================================================
+    function getChartTheme() {
+      const isDark = document.documentElement.classList.contains('dark');
+      return {
+        text: isDark ? '#94A3B8' : '#475569',
+        grid: isDark ? 'rgba(148, 163, 184, 0.08)' : 'rgba(15, 23, 42, 0.07)',
+        tooltipBg: isDark ? '#181B22' : '#0F172A',
+        tooltipBorder: isDark ? '#2E3442' : '#334155',
+      };
+    }
+
+    function updateAllCharts() {
+      const theme = getChartTheme();
+      Chart.defaults.font.family = '"Plus Jakarta Sans", sans-serif';
+      Chart.defaults.color = theme.text;
+
+      renderCitiesChart(theme);
+      renderCuisinesChart(theme);
+      renderScatterChart(theme);
+      renderPricingChart(theme);
+      renderSentimentChart(theme);
+      renderServicesChart(theme);
+    }
+
+    // Chart 1: Top Cities Distribution (Horizontal Bar)
+    function renderCitiesChart(theme) {
+      const counts = {};
+      filteredData.forEach((r) => { counts[r.City] = (counts[r.City] || 0) + 1; });
+      const top10 = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 10);
+
+      const ctx = document.getElementById('chart-cities').getContext('2d');
+      if (charts.cities) charts.cities.destroy();
+
+      charts.cities = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: top10.map((x) => x[0]),
+          datasets: [{
+            label: 'Restaurants',
+            data: top10.map((x) => x[1]),
+            backgroundColor: '#E23744',
+            borderRadius: 6,
+            barThickness: 16,
+          }],
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: { backgroundColor: theme.tooltipBg, borderColor: theme.tooltipBorder, borderWidth: 1, padding: 10 },
+          },
+          scales: {
+            x: { grid: { color: theme.grid }, ticks: { color: theme.text } },
+            y: { grid: { display: false }, ticks: { color: theme.text, font: { weight: '600' } } },
+          },
+        },
+      });
+    }
+
+    // Chart 2: Most Popular Cuisines (Horizontal Bar)
+    function renderCuisinesChart(theme) {
+      const counts = {};
+      filteredData.forEach((r) => {
+        if (!r.Cuisines) return;
+        r.Cuisines.split(',').forEach((c) => {
+          const clean = c.trim();
+          if (clean) counts[clean] = (counts[clean] || 0) + 1;
+        });
+      });
+      const top10 = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 10);
+
+      const ctx = document.getElementById('chart-cuisines').getContext('2d');
+      if (charts.cuisines) charts.cuisines.destroy();
+
+      charts.cuisines = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: top10.map((x) => x[0]),
+          datasets: [{
+            label: 'Mentions',
+            data: top10.map((x) => x[1]),
+            backgroundColor: '#F59E0B',
+            borderRadius: 6,
+            barThickness: 16,
+          }],
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: { backgroundColor: theme.tooltipBg, borderColor: theme.tooltipBorder, borderWidth: 1, padding: 10 },
+          },
+          scales: {
+            x: { grid: { color: theme.grid }, ticks: { color: theme.text } },
+            y: { grid: { display: false }, ticks: { color: theme.text, font: { weight: '600' } } },
+          },
+        },
+      });
+    }
+
+    // Chart 3: Ratings vs. Customer Votes (Scatter)
+    function renderScatterChart(theme) {
+      const rated = filteredData.filter((r) => r['Aggregate rating'] > 0);
+      // Sample up to 450 points cleanly for smooth rendering
+      const step = Math.max(1, Math.floor(rated.length / 450));
+      const groups = { 'Excellent': [], 'Very Good': [], 'Good': [], 'Average': [], 'Poor': [] };
+
+      for (let i = 0; i < rated.length; i += step) {
+        const r = rated[i];
+        if (groups[r['Rating text']]) {
+          groups[r['Rating text']].push({
+            x: r['Aggregate rating'],
+            y: r.Votes,
+            name: r['Restaurant Name'],
+            city: r.City,
+          });
+        }
+      }
+
+      const datasets = Object.entries(groups).map(([label, data]) => ({
+        label,
+        data,
+        backgroundColor: RATING_COLORS[label] + 'CC',
+        pointRadius: 4,
+        pointHoverRadius: 6,
+      }));
+
+      const ctx = document.getElementById('chart-scatter').getContext('2d');
+      if (charts.scatter) charts.scatter.destroy();
+
+      charts.scatter = new Chart(ctx, {
+        type: 'scatter',
+        data: { datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 10, usePointStyle: true, color: theme.text, font: { size: 11 } } },
+            tooltip: {
+              backgroundColor: theme.tooltipBg,
+              borderColor: theme.tooltipBorder,
+              borderWidth: 1,
+              callbacks: {
+                label: (ctx) => {
+                  const pt = ctx.raw;
+                  return `${pt.name} (${pt.city}) — ★ ${pt.x} | ${pt.y.toLocaleString()} votes`;
+                },
+              },
+            },
+          },
+          scales: {
+            x: { title: { display: true, text: 'Aggregate Rating', color: theme.text }, min: 1.5, max: 5.0, grid: { color: theme.grid } },
+            y: { title: { display: true, text: 'Votes', color: theme.text }, beginAtZero: true, grid: { color: theme.grid } },
+          },
+        },
+      });
+    }
+
+    // Chart 4: Pricing Trends (Dual Axis Combo: Bar + Line)
+    function renderPricingChart(theme) {
+      const tiers = [1, 2, 3, 4];
+      const avgCosts = [];
+      const avgRatings = [];
+
+      tiers.forEach((tier) => {
+        const subset = filteredData.filter((r) => Number(r['Price range']) === tier);
+        const costSum = subset.reduce((acc, r) => acc + (r['Average Cost for two'] || 0), 0);
+        const ratedSub = subset.filter((r) => r['Aggregate rating'] > 0);
+        const ratingSum = ratedSub.reduce((acc, r) => acc + r['Aggregate rating'], 0);
+
+        avgCosts.push(subset.length ? Math.round(costSum / subset.length) : 0);
+        avgRatings.push(ratedSub.length ? +(ratingSum / ratedSub.length).toFixed(2) : 0);
+      });
+
+      const ctx = document.getElementById('chart-pricing').getContext('2d');
+      if (charts.pricing) charts.pricing.destroy();
+
+      charts.pricing = new Chart(ctx, {
+        data: {
+          labels: ['Tier 1 (₹)', 'Tier 2 (₹₹)', 'Tier 3 (₹₹₹)', 'Tier 4 (₹₹₹₹)'],
+          datasets: [
+            {
+              type: 'bar',
+              label: 'Avg Cost for Two',
+              data: avgCosts,
+              backgroundColor: 'rgba(59, 130, 246, 0.75)',
+              borderRadius: 8,
+              yAxisID: 'y',
+              barThickness: 32,
+            },
+            {
+              type: 'line',
+              label: 'Avg Rating',
+              data: avgRatings,
+              borderColor: '#10B981',
+              backgroundColor: '#10B981',
+              borderWidth: 3,
+              pointRadius: 5,
+              tension: 0.3,
+              yAxisID: 'y1',
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { color: theme.text, usePointStyle: true } },
+            tooltip: { backgroundColor: theme.tooltipBg, borderColor: theme.tooltipBorder, borderWidth: 1 },
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: theme.text, font: { weight: '600' } } },
+            y: { type: 'linear', position: 'left', title: { display: true, text: 'Avg Cost', color: theme.text }, grid: { color: theme.grid } },
+            y1: { type: 'linear', position: 'right', min: 0, max: 5, title: { display: true, text: 'Avg Rating', color: theme.text }, grid: { drawOnChartArea: false } },
+          },
+        },
+      });
+    }
+
+    // Chart 5: Rating Sentiment Distribution (Doughnut)
+    function renderSentimentChart(theme) {
+      const order = ['Excellent', 'Very Good', 'Good', 'Average', 'Poor', 'Not rated'];
+      const counts = order.map((k) => filteredData.filter((r) => r['Rating text'] === k).length);
+
+      const ctx = document.getElementById('chart-sentiment').getContext('2d');
+      if (charts.sentiment) charts.sentiment.destroy();
+
+      charts.sentiment = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: order,
+          datasets: [{
+            data: counts,
+            backgroundColor: order.map((k) => RATING_COLORS[k]),
+            borderWidth: 0,
+            hoverOffset: 8,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '65%',
+          plugins: {
+            legend: { position: 'right', labels: { color: theme.text, usePointStyle: true, padding: 14, font: { size: 12 } } },
+            tooltip: { backgroundColor: theme.tooltipBg, borderColor: theme.tooltipBorder, borderWidth: 1 },
+          },
+        },
+      });
+    }
+
+    // Chart 6: Services Impact (Grouped Bar)
+    function renderServicesChart(theme) {
+      const calcAvg = (pred) => {
+        const sub = filteredData.filter((r) => r['Aggregate rating'] > 0 && pred(r));
+        if (!sub.length) return 0;
+        return +(sub.reduce((a, b) => a + b['Aggregate rating'], 0) / sub.length).toFixed(2);
+      };
+
+      const delYes = calcAvg((r) => r['Has Online delivery'] === 'Yes');
+      const delNo = calcAvg((r) => r['Has Online delivery'] === 'No');
+      const bookYes = calcAvg((r) => r['Has Table booking'] === 'Yes');
+      const bookNo = calcAvg((r) => r['Has Table booking'] === 'No');
+
+      const ctx = document.getElementById('chart-services').getContext('2d');
+      if (charts.services) charts.services.destroy();
+
+      charts.services = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: ['Online Delivery', 'Table Booking'],
+          datasets: [
+            {
+              label: 'Available (Yes)',
+              data: [delYes, bookYes],
+              backgroundColor: '#10B981',
+              borderRadius: 8,
+              barThickness: 36,
+            },
+            {
+              label: 'Not Available (No)',
+              data: [delNo, bookNo],
+              backgroundColor: '#64748B',
+              borderRadius: 8,
+              barThickness: 36,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { color: theme.text, usePointStyle: true } },
+            tooltip: { backgroundColor: theme.tooltipBg, borderColor: theme.tooltipBorder, borderWidth: 1 },
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: theme.text, font: { weight: '600' } } },
+            y: { min: 0, max: 5, title: { display: true, text: 'Avg Rated Score', color: theme.text }, grid: { color: theme.grid } },
+          },
+        },
+      });
+    }
+
+    // =========================================================================
+    // 6. EXPLORER TABLE (SEARCH, SORT, PAGINATION)
+    // =========================================================================
+    function onTableSearch() {
+      filters.search = document.getElementById('table-search').value.trim().toLowerCase();
+      currentPage = 1;
+      updateExplorerTable();
+    }
+
+    function onTableSort() {
+      filters.sort = document.getElementById('table-sort').value;
+      currentPage = 1;
+      updateExplorerTable();
+    }
+
+    function changePage(delta) {
+      const totalPages = Math.max(1, Math.ceil(tableData.length / ROWS_PER_PAGE));
+      currentPage = Math.min(totalPages, Math.max(1, currentPage + delta));
+      renderTableRows();
+    }
+
+    function updateExplorerTable() {
+      const q = filters.search;
+      tableData = q
+        ? filteredData.filter((r) =>
+            r['Restaurant Name'].toLowerCase().includes(q) ||
+            r.Cuisines.toLowerCase().includes(q) ||
+            r.Locality.toLowerCase().includes(q) ||
+            r.City.toLowerCase().includes(q)
+          )
+        : [...filteredData];
+
+      if (filters.sort === 'rating_desc') {
+        tableData.sort((a, b) => b['Aggregate rating'] - a['Aggregate rating'] || b.Votes - a.Votes);
+      } else if (filters.sort === 'votes_desc') {
+        tableData.sort((a, b) => b.Votes - a.Votes);
+      } else if (filters.sort === 'cost_desc') {
+        tableData.sort((a, b) => b['Average Cost for two'] - a['Average Cost for two']);
+      } else if (filters.sort === 'cost_asc') {
+        tableData.sort((a, b) => a['Average Cost for two'] - b['Average Cost for two']);
+      }
+
+      renderTableRows();
+    }
+
+    function renderTableRows() {
+      const tbody = document.getElementById('explorer-table-body');
+      const total = tableData.length;
+      const totalPages = Math.max(1, Math.ceil(total / ROWS_PER_PAGE));
+      const start = (currentPage - 1) * ROWS_PER_PAGE;
+      const end = Math.min(start + ROWS_PER_PAGE, total);
+      const slice = tableData.slice(start, end);
+
+      if (slice.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-slate-500 dark:text-slate-400">No restaurants match your current filters.</td></tr>`;
+      } else {
+        tbody.innerHTML = slice.map((r) => {
+          const badgeColor = RATING_COLORS[r['Rating text']] || '#64748B';
+          const priceSymbols = '₹'.repeat(Math.min(4, Math.max(1, r['Price range'])));
+          return `
+            <tr class="hover:bg-slate-50/80 dark:hover:bg-surface-700/40 transition-colors">
+              <td class="py-3.5 px-5">
+                <div class="font-bold text-slate-900 dark:text-white">${escapeHtml(r['Restaurant Name'])}</div>
+                <div class="text-xs text-slate-500 dark:text-slate-400">${escapeHtml(r.Locality)}</div>
+              </td>
+              <td class="py-3.5 px-4 text-slate-700 dark:text-slate-300 font-medium">${escapeHtml(r.City)}</td>
+              <td class="py-3.5 px-4">
+                <div class="text-xs text-slate-600 dark:text-slate-300 max-w-xs truncate" title="${escapeHtml(r.Cuisines || 'Missing')}">
+                  ${r.Cuisines ? escapeHtml(r.Cuisines) : '<span class="text-amber-500 italic">Missing</span>'}
+                </div>
+              </td>
+              <td class="py-3.5 px-4 text-right font-mono">
+                <div class="font-semibold">${r['Average Cost for two'].toLocaleString()}</div>
+                <div class="text-[10px] text-slate-400">${priceSymbols}</div>
+              </td>
+              <td class="py-3.5 px-4 text-center">
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-mono font-bold text-white" style="background-color: ${badgeColor}">
+                  ★ ${r['Aggregate rating'].toFixed(1)}
+                </span>
+              </td>
+              <td class="py-3.5 px-4 text-right font-mono text-slate-600 dark:text-slate-300">${r.Votes.toLocaleString()}</td>
+              <td class="py-3.5 px-5 text-center">
+                <div class="inline-flex items-center gap-1.5">
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${r['Has Online delivery'] === 'Yes' ? 'bg-emerald-500/15 text-emerald-500' : 'bg-slate-200/70 dark:bg-surface-700 text-slate-400'}">Delivery</span>
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${r['Has Table booking'] === 'Yes' ? 'bg-blue-500/15 text-blue-500' : 'bg-slate-200/70 dark:bg-surface-700 text-slate-400'}">Booking</span>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      document.getElementById('pagination-info').textContent = total === 0 ? 'Showing 0 results' : `Showing ${start + 1}–${end} of ${total.toLocaleString()}`;
+      document.getElementById('page-indicator').textContent = `Page ${currentPage} / ${totalPages}`;
+      document.getElementById('btn-prev-page').disabled = currentPage <= 1;
+      document.getElementById('btn-next-page').disabled = currentPage >= totalPages;
+    }
+
+    // =========================================================================
+    // 7. EDA & PYTHON PIPELINE VIEW
+    // =========================================================================
+    const PIPELINE_STEPS = [
+      {
+        num: '01',
+        title: 'Data Inspection',
+        file: '01_data_inspection.py',
+        desc: 'Load zomato.csv with latin-1 encoding and inspect shape (9,551 rows x 21 columns), data types, and summary statistics.',
+        code: `import pandas as pd
+import numpy as np
+
+# Load the Zomato Restaurant Dataset
+df = pd.read_csv("zomato.csv", encoding="latin-1")
+
+print(f"Dataset Shape: {df.shape}")  # (9551, 21)
+print(df.info())
+display(df.head(5))
+display(df.describe())`
+      },
+      {
+        num: '02',
+        title: 'Data Cleaning',
+        file: '02_data_cleaning.py',
+        desc: 'Standardize string whitespace, validate numeric ranges for ratings and costs, and map Country Codes to readable names.',
+        code: `# Strip extra whitespace from string columns
+str_cols = df.select_dtypes(include="object").columns
+df[str_cols] = df[str_cols].apply(lambda col: col.str.strip())
+
+# Map Country Codes to Country Names
+country_map = {1: "India", 215: "UK", 216: "USA", 214: "UAE", 184: "Singapore"}
+df["Country"] = df["Country Code"].map(country_map).fillna("Other")
+
+# Filter out invalid zero costs if needed for pricing analysis
+valid_pricing = df[df["Average Cost for two"] > 0]`
+      },
+      {
+        num: '03',
+        title: 'Missing Value Handling',
+        file: '03_missing_values.py',
+        desc: 'Identify and resolve the 9 missing values in the Cuisines column without dropping valuable restaurant records.',
+        code: `# Audit missing values across all 21 columns
+missing_summary = df.isnull().sum()
+print(missing_summary[missing_summary > 0])
+# Output: Cuisines -> 9
+
+# Impute the 9 missing Cuisines values with 'Unknown'
+df["Cuisines"] = df["Cuisines"].fillna("Unknown")
+assert df["Cuisines"].isnull().sum() == 0, "Missing values remain!"`
+      },
+      {
+        num: '04',
+        title: 'Duplicate Record Checking',
+        file: '04_duplicate_check.py',
+        desc: 'Verify uniqueness of Restaurant IDs and check for exact duplicate rows to prevent skewed aggregations.',
+        code: `# Check for exact duplicate rows
+exact_dupes = df.duplicated().sum()
+id_dupes = df["Restaurant ID"].duplicated().sum()
+
+print(f"Exact Duplicate Rows: {exact_dupes}")
+print(f"Duplicate Restaurant IDs: {id_dupes}")
+
+# Drop duplicates if any exist
+df = df.drop_duplicates(subset=["Restaurant ID"], keep="first")`
+      },
+      {
+        num: '05',
+        title: 'Data Transformation',
+        file: '05_data_transformation.py',
+        desc: 'Engineer features such as Cuisine Count, binary service flags, and exploded cuisine lists for granular analysis.',
+        code: `# Create binary flags for ML / correlation analysis
+df["Online_Delivery_Flag"] = (df["Has Online delivery"] == "Yes").astype(int)
+df["Table_Booking_Flag"]   = (df["Has Table booking"] == "Yes").astype(int)
+
+# Count number of cuisines served per restaurant
+df["Cuisine_Count"] = df["Cuisines"].apply(lambda x: len(str(x).split(",")))
+
+# Explode comma-separated cuisines for popularity ranking
+cuisine_series = df["Cuisines"].str.split(", ").explode()`
+      },
+      {
+        num: '06',
+        title: 'Exploratory Data Analysis',
+        file: '06_eda_insights.py',
+        desc: 'Compute city-level concentration, top cuisines, pricing trends across tiers 1-4, and rating vs. votes correlations.',
+        code: `# Top 10 cities by restaurant count
+print(df["City"].value_counts().head(10))
+
+# Average rating & cost grouped by Price Range (1-4)
+rated_df = df[df["Aggregate rating"] > 0]
+pricing_eda = rated_df.groupby("Price range").agg(
+    Restaurants=("Restaurant ID", "count"),
+    Avg_Cost=("Average Cost for two", "mean"),
+    Avg_Rating=("Aggregate rating", "mean"),
+    Avg_Votes=("Votes", "mean")
+).round(2)
+print(pricing_eda)`
+      },
+      {
+        num: '07',
+        title: 'Data Visualization',
+        file: '07_visualization.py',
+        desc: 'Generate publication-grade Matplotlib & Seaborn charts for hackathon presentations and Jupyter Notebooks.',
+        code: `import matplotlib.pyplot as plt
+import seaborn as sns
+
+sns.set_theme(style="darkgrid")
+fig, axes = plt.subplots(1, 2, figsize=(14, 5))
+
+# 1. Rating Distribution
+sns.countplot(data=df, x="Rating text", ax=axes[0], palette="viridis")
+axes[0].set_title("Restaurant Rating Sentiment Distribution")
+
+# 2. Online Delivery Impact on Rating
+sns.boxplot(data=rated_df, x="Has Online delivery", y="Aggregate rating", ax=axes[1])
+axes[1].set_title("Online Delivery vs. Aggregate Rating")
+
+plt.tight_layout()
+plt.show()`
+      },
+    ];
+
+    let activePipelineIndex = 0;
+
+    function renderPipelineSteps() {
+      const container = document.getElementById('pipeline-steps-list');
+      container.innerHTML = PIPELINE_STEPS.map((step, i) => {
+        const isActive = i === activePipelineIndex;
+        return `
+          <button onclick="selectPipelineStep(${i})" class="w-full text-left p-4 rounded-2xl border transition-all flex items-center gap-3.5 ${
+            isActive
+              ? 'bg-zomato-500/10 border-zomato-500/40 text-slate-900 dark:text-white shadow-sm'
+              : 'bg-white dark:bg-surface-800 border-slate-200 dark:border-surface-700/80 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-surface-600'
+          }">
+            <span class="w-8 h-8 rounded-xl font-mono font-bold text-xs flex items-center justify-center shrink-0 ${
+              isActive ? 'bg-zomato-500 text-white' : 'bg-slate-100 dark:bg-surface-700 text-slate-500 dark:text-slate-300'
+            }">${step.num}</span>
+            <div class="min-w-0">
+              <div class="font-bold text-sm truncate">${step.title}</div>
+              <div class="text-[11px] font-mono opacity-70 truncate">${step.file}</div>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      const current = PIPELINE_STEPS[activePipelineIndex];
+      document.getElementById('pipeline-code-title').textContent = current.file;
+      document.getElementById('pipeline-code-block').textContent = current.code;
+      document.getElementById('pipeline-step-desc').textContent = current.desc;
+    }
+
+    function selectPipelineStep(index) {
+      activePipelineIndex = index;
+      renderPipelineSteps();
+    }
+
+    function copyPipelineCode() {
+      const code = PIPELINE_STEPS[activePipelineIndex].code;
+      const textarea = document.createElement('textarea');
+      textarea.value = code;
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('Python snippet copied to clipboard!', 'success');
+      } catch (e) {
+        showToast('Unable to copy code.', 'error');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    function updateDataHealthAudit() {
+      if (!rawData.length) return;
+      const cols = Object.keys(rawData[0]);
+      const idSet = new Set();
+      let dupes = 0;
+      const nullCounts = {};
+      cols.forEach((c) => (nullCounts[c] = 0));
+
+      rawData.forEach((r) => {
+        if (idSet.has(r['Restaurant ID'])) dupes++;
+        else idSet.add(r['Restaurant ID']);
+
+        cols.forEach((c) => {
+          if (r[c] === null || r[c] === undefined || String(r[c]).trim() === '') {
+            nullCounts[c]++;
+          }
+        });
+      });
+
+      const totalNulls = Object.values(nullCounts).reduce((a, b) => a + b, 0);
+
+      document.getElementById('audit-rows').textContent = rawData.length.toLocaleString();
+      document.getElementById('audit-cols').textContent = cols.length;
+      document.getElementById('audit-dupes').textContent = dupes.toLocaleString();
+      document.getElementById('audit-nulls').textContent = totalNulls.toLocaleString();
+
+      document.getElementById('sidebar-rows').textContent = rawData.length.toLocaleString();
+      document.getElementById('sidebar-cols').textContent = cols.length;
+      document.getElementById('sidebar-missing').textContent = (nullCounts['Cuisines'] || 0).toLocaleString();
+
+      const grid = document.getElementById('audit-columns-grid');
+      grid.innerHTML = cols.map((c) => {
+        const count = nullCounts[c];
+        return `
+          <div class="flex items-center justify-between px-3 py-2 rounded-xl text-xs border ${
+            count > 0
+              ? 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300 font-semibold'
+              : 'bg-slate-50 dark:bg-surface-900/60 border-slate-200 dark:border-surface-700/60 text-slate-600 dark:text-slate-400'
+          }">
+            <span class="truncate pr-2">${escapeHtml(c)}</span>
+            <span class="font-mono font-bold shrink-0">${count}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 8. NAVIGATION, THEME & UTILITIES
+    // =========================================================================
+    function switchView(viewName) {
+      ['dashboard', 'pipeline', 'reference'].forEach((v) => {
+        const section = document.getElementById(`view-${v}`);
+        const navBtn = document.getElementById(`nav-${v}`);
+        const isActive = v === viewName;
+
+        section.classList.toggle('hidden', !isActive);
+        navBtn.className = isActive
+          ? 'nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all bg-zomato-500/10 text-zomato-600 dark:text-zomato-500 border border-zomato-500/20'
+          : 'nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-surface-800 hover:text-slate-900 dark:hover:text-white transition-all border border-transparent';
+      });
+
+      toggleSidebar(false);
+      if (viewName === 'dashboard') {
+        setTimeout(() => Object.values(charts).forEach((c) => c && c.resize()), 50);
+      }
+    }
+
+    function toggleSidebar(open) {
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      if (open) {
+        sidebar.classList.remove('-translate-x-full');
+        backdrop.classList.remove('hidden');
+      } else {
+        sidebar.classList.add('-translate-x-full');
+        backdrop.classList.add('hidden');
+      }
+    }
+
+    function toggleTheme() {
+      document.documentElement.classList.toggle('dark');
+      updateAllCharts();
+    }
+
+    function saveRepoUrl() {
+      const val = document.getElementById('repo-url-input').value.trim();
+      showToast(val ? 'Repository URL updated for this session!' : 'Please enter a valid URL.', val ? 'success' : 'error');
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-slate-900 dark:bg-surface-700 text-white',
+      };
+      toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl text-xs font-semibold shadow-xl flex items-center gap-2 transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+
+    // =========================================================================
+    // 9. INITIALIZATION ON WINDOW LOAD
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      rawData = generateCalibratedZomatoDataset();
+      populateDropdowns();
+      applyFilters();
+      renderPipelineSteps();
+      updateDataHealthAudit();
+    });
+  </script>
+</body>
+</html>

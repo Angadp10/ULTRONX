@@ -1,0 +1,171 @@
+============================================================
+             HACKATHON PROJECT – REFERENCE SHEET
+              ZOMATO RESTAURANT DATA ANALYSIS
+============================================================
+
+1. PROJECT OVERVIEW
+-------------------
+Project Name: Zomato Restaurant Data Analysis
+Project Type: Data Collection, Data Visualization and Data Cleaning
+Dataset File: zomato.csv
+File Format: CSV (Comma Separated Values)
+
+Project Objective:
+To collect, understand, visualize, clean and analyze restaurant-related data from the Zomato dataset. The project aims to transform raw data into meaningful information through dashboards and data analysis.
+
+------------------------------------------------------------
+2. DATA SOURCE
+------------------------------------------------------------
+
+Primary Data Source: GitHub
+Dataset Name: Zomato Restaurant Dataset
+File Name: zomato.csv
+Data Format: Structured CSV Dataset
+
+Source Platform:
+https://github.com/
+
+Original Repository Link:
+[Insert the exact GitHub repository URL]
+
+Purpose of Using This Dataset:
+To obtain restaurant-related information for data exploration, visualization, cleaning and analysis.
+
+Note:
+The original dataset was downloaded from GitHub. Proper credit should be given to the original repository owner.
+
+------------------------------------------------------------
+3. WHAT DOES THE DATASET CONTAIN?
+------------------------------------------------------------
+
+The dataset contains information about restaurants across different cities and countries.
+
+It provides information such as:
+
+1. Restaurant ID and Restaurant Name
+2. Country and City
+3. Restaurant Address and Locality
+4. Latitude and Longitude
+5. Available Cuisines
+6. Average Cost for Two People
+7. Price Range
+8. Restaurant Ratings
+9. Customer Votes and Reviews
+10. Online Delivery Availability
+11. Table Booking Availability
+12. Restaurant Service Information
+
+------------------------------------------------------------
+4. DATASET STATISTICS
+------------------------------------------------------------
+
+Total Records: 9,551
+Total Columns: 21
+File Format: CSV
+Data Type: Structured Data
+
+The dataset includes restaurant details, geographical information, pricing, cuisines, ratings and service availability.
+
+------------------------------------------------------------
+5. DASHBOARD DEVELOPMENT
+------------------------------------------------------------
+
+Dashboard Status: Initial Dashboard Created
+
+Tool Used: Gemini (AI Assistance)
+
+Purpose of Dashboard:
+To showcase the original dataset in a visual and understandable format before performing data cleaning.
+
+Dashboard Features:
+1. Displaying restaurant-related information.
+2. Presenting important dataset statistics.
+3. Showing restaurant ratings and pricing information.
+4. Representing restaurant distribution and other patterns.
+5. Making the raw dataset easier to understand through visualizations.
+
+Dashboard Objective:
+To provide an initial overview of the dataset and understand the available information before starting the data cleaning process.
+
+Note:
+The initial dashboard was created with the assistance of Gemini using the available dataset.
+
+------------------------------------------------------------
+6. PROJECT WORKFLOW
+------------------------------------------------------------
+
+STEP 1 – DATA COLLECTION
+Obtained the Zomato restaurant dataset from GitHub.
+
+STEP 2 – DATA EXPLORATION
+Inspected the dataset to understand its structure, columns and available information.
+
+STEP 3 – DASHBOARD CREATION
+Created an initial dashboard with Gemini to showcase and visualize the original dataset.
+
+STEP 4 – DATA CLEANING (NEXT PHASE)
+Identify and handle missing values, duplicate records, incorrect entries and inconsistent data.
+
+STEP 5 – DATA SORTING
+Sort the dataset based on relevant fields such as restaurant ratings, city, average cost and votes.
+
+STEP 6 – DATA ANALYSIS
+Analyze the cleaned dataset to identify meaningful patterns and insights.
+
+STEP 7 – FINAL DASHBOARD / PRESENTATION
+Present the processed data, visualizations and important findings.
+
+------------------------------------------------------------
+7. DATA CLEANING AND PROCESSING PLAN
+------------------------------------------------------------
+
+Planned Activities:
+
+1. Identify missing values.
+2. Remove duplicate records where appropriate.
+3. Check incorrect or inconsistent data.
+4. Standardize column names and formats.
+5. Verify numerical and categorical data types.
+6. Sort records according to relevant parameters.
+7. Validate the cleaned dataset.
+
+------------------------------------------------------------
+8. TOOLS AND TECHNOLOGIES
+------------------------------------------------------------
+
+GitHub       – Dataset Source
+Gemini       – AI Assistance for Initial Dashboard
+Python       – Programming and Data Processing
+Pandas       – Data Cleaning and Manipulation
+NumPy        – Numerical Operations
+Matplotlib   – Data Visualization
+Seaborn      – Statistical Visualization
+Jupyter      – Coding and Data Exploration
+
+------------------------------------------------------------
+9. EXPECTED PROJECT OUTCOME
+------------------------------------------------------------
+
+1. A structured and cleaned restaurant dataset.
+2. Better understanding of restaurant information.
+3. Organized and sorted records.
+4. Meaningful insights from restaurant data.
+5. Clear and informative data visualizations.
+6. A dashboard showcasing the analyzed information.
+7. A documented and reproducible data processing workflow.
+
+------------------------------------------------------------
+10. DATA SOURCE TRANSPARENCY
+------------------------------------------------------------
+
+The original Zomato dataset was obtained from GitHub.
+
+Gemini was used as an AI assistance tool for creating the initial dashboard.
+
+The next stages involve cleaning, sorting and analyzing the original dataset using Python and its data-processing libraries.
+
+All data sources, transformations and tools used will be documented to maintain transparency and proper attribution.
+
+============================================================
+                  END OF REFERENCE SHEET
+============================================================
